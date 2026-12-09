@@ -57,6 +57,12 @@ demonstration sequence (A → B learning, then an unexpected C), logs
   learning). Survives process restarts. Shares the `data/arcon.db` SQLite
   file through its own connection and an `episodes` table; Python must not
   access it.
+- `SemanticMemory.ts` — evidence-backed candidate knowledge (Semantic Memory).
+  Derives structured candidate relationships from recorded experiences,
+  preserving supporting and contradicting evidence, provenance, and confidence.
+  Survives process restarts. Shares the `data/arcon.db` SQLite file through
+  its own connection and a `semantic_knowledge` table; Python must not
+  access it.
 
 Tables (PatternStore):
 
@@ -73,6 +79,12 @@ Tables (EpisodicMemory, same `data/arcon.db` file):
 - `episodes` — id, timestamp, modality, observation (JSON), pattern_id,
   attention (JSON), prediction (JSON), learning (JSON), source, metadata
   (JSON), created_at
+
+Tables (SemanticMemory, same `data/arcon.db` file):
+
+- `semantic_knowledge` — id, subject, predicate, object, created_at,
+  updated_at, supporting_episode_ids (JSON), contradicting_episode_ids (JSON),
+  evidence_count, confidence, source, status
 
 Schema is created with `CREATE TABLE IF NOT EXISTS` and is not migrated at
 runtime.
@@ -134,6 +146,9 @@ PatternStore      (SQLite persistence)
       ▼
 EpisodicMemory    (one episode per observation: observation + outcomes)
       │
+      ▼
+SemanticMemory    (candidate knowledge derived from episodes)
+      │
 EventBus publishes: ATTENTION_UPDATED, PREDICTION_UPDATED, LEARNING_UPDATED,
 WORKSPACE_UPDATED
 ```
@@ -150,8 +165,10 @@ WORKSPACE_UPDATED
    attention → association → prediction → learning and publishes the three
    update events. The handler also records one episodic memory entry per
    observation. Throws if not running.
-4. `stop()` stops the Python worker, closes the SQLite store and closes the
-   EpisodicMemory connection.
+4. `stop()` stops the Python worker, closes the SQLite store, closes the
+   EpisodicMemory connection, and closes the SemanticMemory connection. All
+   close operations are attempted independently; if one fails, the others
+   still run.
 
 ### TypeScript and Python boundary
 
@@ -287,4 +304,83 @@ Relationship with PatternStore:
 - Episodic Memory = experiential records (individual observations + outcomes).
 - They are distinct concepts; Episodic Memory does not duplicate PatternStore's
   statistical responsibilities.
+
+### Semantic Memory (`src/memory/SemanticMemory.ts`)
+
+Semantic Memory is Arcon's evidence-backed candidate knowledge system. It
+derives structured candidate relationships from recorded experiences, never
+from an externally supplied understanding of the world. No LLM, embeddings,
+or external knowledge base is used.
+
+Knowledge record:
+
+- `id` — unique knowledge identifier.
+- `subject` — subject of the relationship (pattern id).
+- `predicate` — relationship type (e.g., `followed_by`, `co_occurs_with`).
+- `object` — object of the relationship (pattern id).
+- `createdAt` — when the knowledge record was first created.
+- `updatedAt` — when the knowledge record was last updated.
+- `supportingEpisodeIds` — episode IDs that support this relationship.
+- `contradictingEpisodeIds` — episode IDs that contradict this relationship.
+- `evidenceCount` — total supporting + contradicting episodes.
+- `confidence` — supportingEvidence / totalEvidence (0 to 1). Not a calibrated
+  probability; high confidence does not imply causation.
+- `source` — provenance (who recorded the knowledge).
+- `status` — `candidate` | `supported` | `disputed`.
+
+Status rules (deterministic):
+
+- `disputed` — contradicting evidence exists AND confidence <= 0.5.
+- `supported` — evidenceCount >= 2 AND confidence > 0.5.
+- `candidate` — everything else.
+
+Supported candidates remain revisable: new contradictory evidence can change
+status back to disputed or candidate.
+
+Language decision (documented): Semantic Memory is implemented in TypeScript
+as part of the cognitive runtime, for the same reasons as Working Memory and
+Episodic Memory. It shares the `data/arcon.db` SQLite file through its own
+`better-sqlite3` connection and `semantic_knowledge` table; Python never owns
+or accesses it.
+
+Capacity and lifecycle:
+
+- Knowledge is append-only and revisable; no automatic deletion or pruning in
+  this milestone. (Pruning and consolidation are deferred to future milestones.)
+- Retrieval is bounded by explicit `limit` on every query; no unbounded
+  full-history loading.
+- All reads return deep-cloned snapshots; callers cannot mutate stored data.
+
+Integration:
+
+- `Arcon` constructs a `SemanticMemory` (or accepts one via constructor
+  option `semanticMemory`) and exposes it as `arcon.semanticMemory`.
+- On every `observe()`, after recording the episode, Arcon derives a temporal
+  `followed_by` candidate relationship from `previousPatternId` to the current
+  pattern, when a previous pattern exists. This is an observed sequence, not a
+  causal claim.
+- One observation results in at most one knowledge record update (create or
+  strengthen existing). No duplicates.
+- Semantic Memory does not replace the EventBus and does not introduce a
+  competing event system.
+- Python must not independently access or modify Semantic Memory.
+- `Arcon.stop()` closes the SemanticMemory connection.
+
+Relationship with Episodic Memory:
+
+- Episodic Memory = persistent experience history (one episode per observation).
+- Semantic Memory = candidate knowledge derived from episodes (relationships
+  between patterns, with supporting/contradicting evidence).
+- Semantic Memory references episode IDs but never duplicates episode content.
+- No observation is automatically turned into knowledge; only explicit
+  structured relationships are recorded.
+
+Relationship with PatternStore:
+
+- PatternStore = statistical cognitive state (patterns, transitions,
+  prediction errors, associations).
+- Semantic Memory = candidate knowledge (subject/predicate/object
+  relationships derived from experience).
+- Pattern IDs are opaque identifiers, not semantic concepts. Semantic Memory
+  does not fabricate meaning from them.
 

@@ -9,6 +9,7 @@ import { AssociativeMemory } from "../cognition/association/AssociativeMemory.js
 import { LearningEngine } from "../cognition/learning/LearningEngine.js";
 import { WorkingMemory } from "../memory/WorkingMemory.js";
 import { EpisodicMemory } from "../memory/EpisodicMemory.js";
+import { SemanticMemory } from "../memory/SemanticMemory.js";
 
 import type { Observation } from "./types.js";
 
@@ -24,12 +25,13 @@ export class Arcon {
   readonly audioPipeline?: any;
   readonly workingMemory: WorkingMemory;
   readonly episodicMemory: EpisodicMemory;
+  readonly semanticMemory: SemanticMemory;
   private workerSupervisor?: WorkerSupervisor;
   private pythonEnabled: boolean;
 
   private running = false;
 
-  constructor(options?: { audioPipeline?: any; pythonEnabled?: boolean; repoRoot?: string; databasePath?: string; workingMemory?: WorkingMemory; episodicMemory?: EpisodicMemory }) {
+  constructor(options?: { audioPipeline?: any; pythonEnabled?: boolean; repoRoot?: string; databasePath?: string; workingMemory?: WorkingMemory; episodicMemory?: EpisodicMemory; semanticMemory?: SemanticMemory }) {
     this.patternStore = new PatternStore(options?.databasePath ?? "data/arcon.db");
 
     this.learning = new LearningEngine({ store: this.patternStore });
@@ -56,6 +58,10 @@ export class Arcon {
       options?.episodicMemory ??
       new EpisodicMemory({ databasePath: options?.databasePath ?? "data/arcon.db" });
 
+    this.semanticMemory =
+      options?.semanticMemory ??
+      new SemanticMemory({ databasePath: options?.databasePath ?? "data/arcon.db" });
+
     this.events.subscribe<Observation>("OBSERVATION_RECEIVED", (event) => {
       const observation = event.payload;
       const result = this.attention.process(observation);
@@ -75,7 +81,7 @@ export class Arcon {
       // original observation together with its cognitive outcomes. All results
       // are available synchronously here; one OBSERVATION_RECEIVED per observe()
       // guarantees exactly one episode per observation with no duplicates.
-      this.episodicMemory.record({
+      const episode = this.episodicMemory.record({
         observation,
         patternId: result.patternId,
         attention: {
@@ -98,6 +104,20 @@ export class Arcon {
         },
         source: "Arcon",
       });
+
+      // Derive a temporal "followed_by" candidate relationship from the
+      // previous pattern to the current pattern. This is an observed sequence,
+      // not a causal claim. Only recorded when a previous pattern exists.
+      if (prediction.previousPatternId !== null) {
+        this.semanticMemory.addCandidateEvidence({
+          subject: prediction.previousPatternId,
+          predicate: "followed_by",
+          object: result.patternId,
+          episodeId: episode.id,
+          evidence: "supporting",
+          source: "Arcon",
+        });
+      }
 
       this.events.publish({
         id: randomUUID(),
@@ -185,8 +205,25 @@ export class Arcon {
     if (this.workerSupervisor) {
       this.workerSupervisor.stop().catch(() => {});
     }
-    this.patternStore.close();
-    this.episodicMemory.close();
+
+    const closeErrors: Error[] = [];
+
+    for (const close of [
+      () => this.patternStore.close(),
+      () => this.episodicMemory.close(),
+      () => this.semanticMemory?.close(),
+    ]) {
+      try {
+        close();
+      } catch (error) {
+        closeErrors.push(error instanceof Error ? error : new Error(String(error)));
+      }
+    }
+
+    if (closeErrors.length > 0) {
+      const messages = closeErrors.map((e) => e.message).join("; ");
+      console.error(`Arcon shutdown close errors: ${messages}`);
+    }
 
     console.log("Arcon stopped.");
   }

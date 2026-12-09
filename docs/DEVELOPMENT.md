@@ -54,6 +54,8 @@ No required environment variables. The default database path is
   new `WorkingMemory` with `maxEntries: 100`).
 - `episodicMemory` — optional pre-built `EpisodicMemory` instance (default: a
   new `EpisodicMemory` using the same `databasePath`).
+- `semanticMemory` — optional pre-built `SemanticMemory` instance (default: a
+  new `SemanticMemory` using the same `databasePath`).
 - `workingMemory` — optional pre-built `WorkingMemory` instance (default: a
   new `WorkingMemory` with `maxEntries: 100`).
 
@@ -92,7 +94,8 @@ modified by the test suite.
 - `src/core/` — Arcon runtime, EventBus, types
 - `src/cognition/` — attention, prediction, association, learning
 - `src/memory/` — PatternStore (SQLite), WorkingMemory (active cognitive
-  workspace), EpisodicMemory (persistent experience history)
+  workspace), EpisodicMemory (persistent experience history),
+  SemanticMemory (evidence-backed candidate knowledge)
 - `src/perception/audio/` — audio capture, pipeline, PCM features, segmenter
 - `src/infrastructure/` — Python worker, supervisor, protocol
 - `tests/` — vitest test suite

@@ -39,6 +39,10 @@ Working Beta (verified by tests):
 - **Episodic memory** — one recorded episode per observation processed by
   Arcon, including the original observation and its cognitive outcomes
   (attention, prediction, learning); survives process restart.
+- **Semantic memory** — evidence-backed candidate knowledge derived from
+  recorded experiences (subject/predicate/object relationships with supporting
+  and contradicting evidence, provenance, and confidence); survives process
+  restart.
 - **Optional audio perception** — synthetic PCM feature extraction and
   acoustic event segmentation (no real microphone backend).
 - **Optional Python worker** — NDJSON feature extraction and segmentation
@@ -53,7 +57,7 @@ TypeScript owns the cognitive runtime and persistent cognitive state:
 - `src/cognition/` — attention, prediction, association, learning
 - `src/memory/` — PatternStore (SQLite, sole database owner), WorkingMemory
   (active cognitive workspace / Global Workspace), EpisodicMemory (persistent
-  experience history)
+  experience history), SemanticMemory (evidence-backed candidate knowledge)
 - `src/perception/audio/` — optional audio pipeline
 - `src/infrastructure/` — optional Python worker supervisor (NDJSON over
   stdin/stdout)
@@ -63,7 +67,7 @@ accesses the database. No pretrained LLM is used as the cognitive core.
 
 ## Cognitive processing pipeline
 
-Observation → Working Memory → Attention → Association → Prediction → Learning → PatternStore → EpisodicMemory
+Observation → Working Memory → Attention → Association → Prediction → Learning → PatternStore → EpisodicMemory → SemanticMemory
 
 See `docs/COGNITIVE_ARCHITECTURE.md` for what each component currently does,
 and what is explicitly not implemented.
@@ -116,7 +120,7 @@ prediction updates. Python is disabled by default.
 npm test
 ```
 
-Verified result: 106 tests passing, 1 pre-existing Windows `EBUSY` cleanup
+Verified result: 141 tests passing, 1 pre-existing Windows `EBUSY` cleanup
 flake in `tests/Prediction.test.ts` (test logic passes; temporary directory
 removal races a SQLite file lock). See `docs/TESTING.md`.
 

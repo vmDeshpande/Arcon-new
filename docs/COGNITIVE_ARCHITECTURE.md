@@ -3,11 +3,11 @@
 The implemented cognitive loop:
 
 ```
-Observation → Working Memory → Attention → Association → Prediction → Learning → PatternStore → EpisodicMemory
+Observation → Working Memory → Attention → Association → Prediction → Learning → PatternStore → EpisodicMemory → SemanticMemory
 ```
 
 Each step runs on every observation received by the Arcon runtime
-(`src/core/Arcon.ts:49`).
+(`src/core/Arcon.ts:65`).
 
 ## 1. Observation
 
@@ -133,6 +133,39 @@ this milestone.
 Episodic Memory is implemented in TypeScript (cognitive runtime), not Python,
 for the same reasons as Working Memory. Python never owns or accesses it.
 
+## 9. Semantic Memory (`src/memory/SemanticMemory.ts`)
+
+Semantic Memory is Arcon's evidence-backed candidate knowledge system. On every
+`observe()`, after recording the episode, Arcon derives a temporal
+`followed_by` candidate relationship from `previousPatternId` to the current
+pattern, when a previous pattern exists. This is an observed sequence, not a
+causal claim. One observation results in at most one knowledge record update.
+
+A knowledge record captures:
+
+- `subject` — pattern id (subject of the relationship).
+- `predicate` — relationship type (e.g., `followed_by`).
+- `object` — pattern id (object of the relationship).
+- `supportingEpisodeIds` — episode IDs supporting this relationship.
+- `contradictingEpisodeIds` — episode IDs contradicting this relationship.
+- `evidenceCount` — total supporting + contradicting episodes.
+- `confidence` — supportingEvidence / totalEvidence (0 to 1). Not a calibrated
+  probability; high confidence does not imply causation.
+- `status` — `candidate` | `supported` | `disputed`.
+
+Status rules:
+
+- `disputed` — contradicting evidence exists AND confidence <= 0.5.
+- `supported` — evidenceCount >= 2 AND confidence > 0.5.
+- `candidate` — everything else.
+
+Supported candidates remain revisable: new contradictory evidence can change
+status back to disputed or candidate. Missing information is never fabricated.
+
+Semantic Memory is implemented in TypeScript (cognitive runtime), not Python,
+for the same reasons as Working Memory and Episodic Memory. Python never owns
+or accesses it.
+
 ## Distinctions
 
 - **Pattern recognition** (Attention): matching an observation to a known
@@ -148,6 +181,9 @@ for the same reasons as Working Memory. Python never owns or accesses it.
   relevant workspace distinct from persistent pattern memory.
 - **Persistent experience history** (EpisodicMemory): one recorded episode per
   observation, including cognitive outcomes, stored durably in SQLite.
+- **Evidence-backed candidate knowledge** (SemanticMemory): structured
+  relationships between patterns derived from experience, with supporting and
+  contradicting evidence, provenance, and confidence.
 
 ## Cognitive independence principle
 

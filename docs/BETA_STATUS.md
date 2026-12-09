@@ -100,3 +100,39 @@ persistence across restart, integrity, and Arcon integration).
 Verified result with Episodic Memory: **106 tests passing, 1 pre-existing
 Windows `EBUSY` cleanup flake** in `tests/Prediction.test.ts` (test logic
 passes; temporary directory removal races a SQLite file lock).
+
+## Milestone 9 — Semantic Memory & Knowledge Formation (implemented)
+
+An evidence-backed Semantic Memory has been added as
+`src/memory/SemanticMemory.ts`, integrated into `Arcon`
+(`src/core/Arcon.ts`).
+
+- Implemented in TypeScript (cognitive runtime), not Python.
+- Derives structured candidate knowledge from recorded experiences via
+  EpisodicMemory — no externally supplied knowledge, no LLM, no embeddings.
+- Knowledge model: subject / predicate / object relationships (e.g.
+  `followed_by`) with supporting and contradicting episode references.
+- Evidence and provenance preserved; knowledge references episode IDs without
+  duplicating episode content.
+- Confidence = supportingEvidence / totalEvidence (0 to 1). Not a calibrated
+  probability; high confidence does not imply causation.
+- Status: `candidate` (insufficient evidence), `supported` (evidenceCount >= 2
+  AND confidence > 0.5), `disputed` (contradiction exists AND confidence <= 0.5).
+- Supported candidates remain revisable when contradictory evidence arrives.
+- Persisted in a `semantic_knowledge` table in `data/arcon.db` (own
+  `better-sqlite3` connection); survives process restarts.
+- Retrieval API: `get(id)`, `getBySubject(subject, limit)`,
+  `getByPredicate(predicate, limit)`, `getAll(limit)` — all bounded by an
+  explicit limit, deterministic ordering, deep-cloned snapshots.
+- Append-only and revisable; no automatic pruning or summarization.
+- Integrates via the `OBSERVATION_RECEIVED` handler — one `followed_by`
+  candidate per observation when a previous pattern exists; no duplicates.
+- No competing event system; Python must not access or modify Semantic Memory.
+
+Tests: `tests/SemanticMemory.test.ts` (35 tests covering knowledge creation,
+supporting/contradicting evidence, retrieval, persistence across restart,
+integrity, Arcon integration, and shutdown maintenance).
+
+Verified result with Semantic Memory: **141 tests passing, 1 pre-existing
+Windows `EBUSY` cleanup flake** in `tests/Prediction.test.ts` (test logic
+passes; temporary directory removal races a SQLite file lock).

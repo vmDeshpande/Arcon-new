@@ -13,6 +13,12 @@
 | `tests/Persistence.test.ts` | PatternStore persistence and familiarity recovery across restart |
 | `tests/AudioPipeline.test.ts` | PCM feature extraction, capture lifecycle, pipeline integration |
 | `tests/BetaIntegration.test.ts` | Beta 1: end-to-end A → B learning, persist, predict after restart |
+| `tests/WorkingMemory.test.ts` | WorkingMemory workspace, capacity/eviction, validation, Arcon integration |
+| `tests/EpisodicMemory.test.ts` | EpisodicMemory recording, retrieval, persistence, Arcon integration |
+| `tests/SemanticMemory.test.ts` | SemanticMemory candidates, evidence, confidence/status, persistence, Arcon integration |
+| `tests/ConceptFormation.test.ts` | ConceptFormation assignment, thresholds, centroids, repeated-pattern invariants, validation, reconstruction order, lifecycle |
+| `tests/ConceptFormationIntegration.test.ts` | ConceptFormation in Arcon: WorkingMemory assignment, restart reconstruction, episodic isolation, failure isolation |
+| `tests/ConceptFormationExperiment.test.ts` | Corrected controlled dataset (seeds 42/7/123): pattern/observation ARI, held-out accuracy, false merges/splits, unseen isolation, reproducibility |
 | `tests/BetaPersistence.test.ts` | Beta 2: multiple restart cycles, persisted transitions |
 | `tests/BetaAudio.test.ts` | Beta 3: deterministic audio into cognitive observations |
 | `tests/Parity.test.ts` | TypeScript ↔ Python feature and segmentation parity |
@@ -38,7 +44,15 @@ exists.
 
 ## Verified result
 
-Current local run (Windows): **51 tests passing, 1 pre-existing failure**.
+Current local run (Windows): **189 tests passing, 1 pre-existing failure**
+(190 total). Baseline before Milestone 11 was 141 passing with the same
+single failure; Milestone 11 adds 48 tests (26 ConceptFormation unit,
+8 integration, 14 experiment) with no new failures. `npx tsc --noEmit` is
+not a project script and currently reports pre-existing repo-wide
+configuration errors (package `type` is `commonjs` while sources are ESM,
+plus unrelated strict-mode findings in untouched modules); the new
+ConceptFormation code introduces no new semantic type errors beyond that
+shared configuration class.
 
 The single failure is the Windows `EBUSY` file-lock cleanup flake in
 `tests/Prediction.test.ts` ("should restore transitions after restarting"):

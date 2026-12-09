@@ -27,7 +27,7 @@ suite.
 
 ## Test result
 
-Last verified local run (Windows): **51 tests passing, 1 pre-existing
+Last verified local run (Windows): **189 tests passing, 1 pre-existing
 failure** — the Windows `EBUSY` cleanup flake in `tests/Prediction.test.ts`
 (test logic passes; temporary directory removal races a SQLite file lock).
 See TESTING.md.
@@ -136,3 +136,51 @@ integrity, Arcon integration, and shutdown maintenance).
 Verified result with Semantic Memory: **141 tests passing, 1 pre-existing
 Windows `EBUSY` cleanup flake** in `tests/Prediction.test.ts` (test logic
 passes; temporary directory removal races a SQLite file lock).
+
+## Milestone 11 — ConceptFormation (minimum viable, with Milestone 10.2 corrections)
+
+- Implemented in TypeScript inside the cognitive runtime
+  (`src/cognition/concept-formation/ConceptFormation.ts`), not Python: the
+  algorithm is incremental prototype clustering with simple RMS distance
+  math, consumes AttentionSystem output directly, and its state belongs to
+  Arcon. No NumPy, no NDJSON protocol change, no new dependencies.
+- Groups distinct Attention patterns into flat concepts: nearest concept
+  centroid within RMS threshold 0.25 (`distance <= threshold`) wins,
+  otherwise a new concept is created — unseen categories are never forced
+  into known concepts. Modality and feature dimension are hard boundaries.
+- Concept centroid = unweighted mean of member pattern centroids; encounter
+  counts are informational only.
+- Explicit pattern→concept membership record: repeated processing of the
+  same pattern is idempotent, updated centroids replace the previous
+  contribution, membership stays unique. Patterns do not migrate between
+  concepts (documented limitation); modality/dimension changes for an
+  existing pattern are rejected atomically after validation.
+- Concepts are in-memory derived state (no SQLite table), reconstructed on
+  startup by replaying persisted patterns sorted by `lastSeenAt`, then
+  pattern ID. Same order → identical partition/centroids; incremental
+  clustering is order-sensitive in general. Concept IDs are session-local
+  and never persisted; pattern IDs remain the durable references.
+- Exposed per-observation in WorkingMemory (`conceptId`, `patternId`
+  metadata) via the existing `WorkingMemory.update` API; never written to
+  EpisodicMemory. Failures are isolated in `Arcon` and cannot block
+  association, prediction, learning, or episodic/semantic recording.
+- Corrected controlled experiment (the Milestone 10.1 unseen vector at
+  ~0.15 RMS from known concept centroids would have been absorbed at
+  threshold 0.25): replacement unseen category ≥0.50 RMS from ideal known
+  concept centroids (≥0.47 worst-case at noise ε=0.015), ≥0.40 from known
+  pattern centers. Seeds 42/7/123 through the full Arcon pipeline: 4
+  training patterns → 2 concepts, pattern ARI 1.0, held-out accuracy 1.0,
+  observation ARI 1.0, 0 false merges/splits, unseen isolation 1.0,
+  membership stability 1.0 per seed. Demonstrates statistical grouping
+  only — no semantic understanding or grounding claim.
+- Tests: `tests/ConceptFormation.test.ts` (26 unit),
+  `tests/ConceptFormationIntegration.test.ts` (8 integration),
+  `tests/ConceptFormationExperiment.test.ts` (14 experiment/geometry).
+- Not implemented: hierarchies, split/merge, migration, drift detection,
+  embeddings, semantic naming. See ARCHITECTURE.md "Concept Formation".
+
+Verified result with ConceptFormation: **189 tests passing, 1 pre-existing
+Windows `EBUSY` cleanup flake** in `tests/Prediction.test.ts` (test logic
+passes; temporary directory removal races a SQLite file lock). Baseline
+before this milestone was 141 passing with the identical single failure;
+no new failures were introduced.

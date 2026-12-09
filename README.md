@@ -43,6 +43,10 @@ Working Beta (verified by tests):
   recorded experiences (subject/predicate/object relationships with supporting
   and contradicting evidence, provenance, and confidence); survives process
   restart.
+- **Concept formation** — groups distinct Attention patterns into flat
+  higher-level concepts by centroid proximity (RMS threshold 0.25);
+  in-memory derived state reconstructed from persisted patterns on startup,
+  exposed per-observation in WorkingMemory.
 - **Optional audio perception** — synthetic PCM feature extraction and
   acoustic event segmentation (no real microphone backend).
 - **Optional Python worker** — NDJSON feature extraction and segmentation
@@ -54,7 +58,7 @@ Working Beta (verified by tests):
 TypeScript owns the cognitive runtime and persistent cognitive state:
 
 - `src/core/` — Arcon lifecycle, event bus, types
-- `src/cognition/` — attention, prediction, association, learning
+- `src/cognition/` — attention, concept formation, prediction, association, learning
 - `src/memory/` — PatternStore (SQLite, sole database owner), WorkingMemory
   (active cognitive workspace / Global Workspace), EpisodicMemory (persistent
   experience history), SemanticMemory (evidence-backed candidate knowledge)
@@ -67,7 +71,7 @@ accesses the database. No pretrained LLM is used as the cognitive core.
 
 ## Cognitive processing pipeline
 
-Observation → Working Memory → Attention → Association → Prediction → Learning → PatternStore → EpisodicMemory → SemanticMemory
+Observation → Working Memory → Attention → ConceptFormation → Association → Prediction → Learning → PatternStore → EpisodicMemory → SemanticMemory
 
 See `docs/COGNITIVE_ARCHITECTURE.md` for what each component currently does,
 and what is explicitly not implemented.
@@ -120,7 +124,7 @@ prediction updates. Python is disabled by default.
 npm test
 ```
 
-Verified result: 141 tests passing, 1 pre-existing Windows `EBUSY` cleanup
+Verified result: 189 tests passing, 1 pre-existing Windows `EBUSY` cleanup
 flake in `tests/Prediction.test.ts` (test logic passes; temporary directory
 removal races a SQLite file lock). See `docs/TESTING.md`.
 

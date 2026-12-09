@@ -3,7 +3,7 @@
 The implemented cognitive loop:
 
 ```
-Observation → Working Memory → Attention → Association → Prediction → Learning → PatternStore → EpisodicMemory → SemanticMemory
+Observation → Working Memory → Attention → ConceptFormation → Association → Prediction → Learning → PatternStore → EpisodicMemory → SemanticMemory
 ```
 
 Each step runs on every observation received by the Arcon runtime
@@ -166,6 +166,51 @@ Semantic Memory is implemented in TypeScript (cognitive runtime), not Python,
 for the same reasons as Working Memory and Episodic Memory. Python never owns
 or accesses it.
 
+## 10. Concept Formation (`src/cognition/concept-formation/ConceptFormation.ts`)
+
+After AttentionSystem produces (or updates) a pattern, ConceptFormation
+groups that distinct pattern into a higher-level concept. It learns only
+from Arcon's own pattern centroids — no labels or external semantics.
+
+- **Assignment:** RMS Euclidean distance from the pattern centroid to each
+  concept centroid of the same modality and dimension. Nearest concept wins
+  when `distance <= threshold` (default 0.25); otherwise a new concept is
+  created. Unseen categories therefore form their own concepts instead of
+  being forced into known ones.
+- **Centroid:** unweighted mean of member pattern centroids. Encounter
+  counts never weight the geometry; they are summed only as informational
+  `encounterCount`.
+- **Repeated patterns:** an explicit `patternId -> { conceptId, centroid }`
+  membership record makes reprocessing idempotent for identical centroids
+  and replaces (recomputes) the contribution for updated centroids.
+  Membership is unique and stable — patterns do not migrate between
+  concepts (documented limitation), and modality/dimension changes for an
+  existing pattern are rejected atomically.
+- **Working Memory:** the current observation entry gains `conceptId` and
+  `patternId` metadata (and `patternIds: [patternId]`) via the existing
+  `WorkingMemory.update` API. The concept ID is session-local derived
+  state: it is never written to persistent EpisodicMemory.
+- **Restart:** concepts are rebuilt on startup by replaying persisted
+  patterns sorted by `lastSeenAt`, then pattern ID. Identical order yields
+  identical partitions and centroids; the algorithm is order-sensitive in
+  general, and concept IDs differ across sessions while the partition is
+  preserved.
+- **Failure isolation:** ConceptFormation runs in an isolated try/catch in
+  the observation handler. Its failure cannot block association, prediction,
+  learning, or episodic/semantic recording.
+- **Language:** TypeScript in the cognitive runtime (simple vector math,
+  direct Attention output, Arcon-owned state); Python remains optional and
+  offline-only for this capability. No SQLite ownership, no new EventBus
+  types, no new dependencies.
+
+The controlled experiment (seeds 42/7/123) groups two sub-clusters per
+known category into one concept each (pattern ARI 1.0, held-out accuracy
+1.0, no false merges/splits), isolates a corrected unseen category ≥0.47
+RMS (worst-case) from known concept centroids into its own concept, and
+isolates boundary/OOD probes. It demonstrates statistical grouping only,
+not semantic understanding. Full numerical details are in
+`docs/ARCHITECTURE.md` ("Concept Formation").
+
 ## Distinctions
 
 - **Pattern recognition** (Attention): matching an observation to a known
@@ -184,6 +229,9 @@ or accesses it.
 - **Evidence-backed candidate knowledge** (SemanticMemory): structured
   relationships between patterns derived from experience, with supporting and
   contradicting evidence, provenance, and confidence.
+- **Concept formation** (ConceptFormation): flat grouping of distinct
+  patterns into higher-level concepts by centroid proximity; derived,
+  in-memory, session-local grouping with no names or semantics.
 
 ## Cognitive independence principle
 
@@ -201,9 +249,9 @@ independent cognition.
 
 ## What is NOT implemented
 
-- Concept formation or hierarchical compositional representations.
+- Hierarchical composition (multiple levels beyond flat pattern→concept grouping).
+- Concept split/merge, migration between concepts, or drift detection.
 - Variable-order or calibrated-uncertainty prediction.
-- Concept drift detection.
 - Intrinsic motivation.
 - Semantic understanding or speech recognition.
 - A real microphone backend; audio input is synthetic only.

@@ -10,6 +10,7 @@ import { LearningEngine } from "../cognition/learning/LearningEngine.js";
 import { WorkingMemory } from "../memory/WorkingMemory.js";
 import { EpisodicMemory } from "../memory/EpisodicMemory.js";
 import { SemanticMemory } from "../memory/SemanticMemory.js";
+import { ConceptFormation } from "../cognition/concept-formation/ConceptFormation.js";
 
 import type { Observation } from "./types.js";
 
@@ -26,12 +27,14 @@ export class Arcon {
   readonly workingMemory: WorkingMemory;
   readonly episodicMemory: EpisodicMemory;
   readonly semanticMemory: SemanticMemory;
+  readonly conceptFormation: ConceptFormation;
+  private pendingWorkspaceEntryId: string | null = null;
   private workerSupervisor?: WorkerSupervisor;
   private pythonEnabled: boolean;
 
   private running = false;
 
-  constructor(options?: { audioPipeline?: any; pythonEnabled?: boolean; repoRoot?: string; databasePath?: string; workingMemory?: WorkingMemory; episodicMemory?: EpisodicMemory; semanticMemory?: SemanticMemory }) {
+  constructor(options?: { audioPipeline?: any; pythonEnabled?: boolean; repoRoot?: string; databasePath?: string; workingMemory?: WorkingMemory; episodicMemory?: EpisodicMemory; semanticMemory?: SemanticMemory; conceptFormation?: ConceptFormation; conceptSimilarityThreshold?: number }) {
     this.patternStore = new PatternStore(options?.databasePath ?? "data/arcon.db");
 
     this.learning = new LearningEngine({ store: this.patternStore });
@@ -62,9 +65,33 @@ export class Arcon {
       options?.semanticMemory ??
       new SemanticMemory({ databasePath: options?.databasePath ?? "data/arcon.db" });
 
+    this.conceptFormation =
+      options?.conceptFormation ??
+      new ConceptFormation(
+        options?.conceptSimilarityThreshold !== undefined
+          ? { similarityThreshold: options.conceptSimilarityThreshold }
+          : {},
+      );
+
+    this.reconstructConcepts();
+
     this.events.subscribe<Observation>("OBSERVATION_RECEIVED", (event) => {
       const observation = event.payload;
       const result = this.attention.process(observation);
+      try {
+        const pattern = this.patternStore.getPattern(result.patternId);
+        if (pattern) {
+          const assignment = this.conceptFormation.process(
+            pattern.id,
+            pattern.modality,
+            pattern.centroid,
+            pattern.encounters,
+          );
+          this.updateWorkingMemoryConcept(assignment, pattern.id, observation.id);
+        }
+      } catch (error) {
+        console.error("ConceptFormation failed for observation:", error);
+      }
       this.associative.observe(result.patternId, observation.timestamp);
       const prediction = this.prediction.observe(result.patternId);
 
@@ -142,6 +169,56 @@ export class Arcon {
     });
   }
 
+  private reconstructConcepts(): void {
+    let persisted;
+    try {
+      persisted = this.patternStore.loadAll();
+    } catch (error) {
+      console.error("ConceptFormation reconstruction failed:", error);
+      return;
+    }
+    persisted.sort((a, b) => {
+      if (a.lastSeenAt !== b.lastSeenAt) return a.lastSeenAt - b.lastSeenAt;
+      if (a.id < b.id) return -1;
+      if (a.id > b.id) return 1;
+      return 0;
+    });
+    for (const pattern of persisted) {
+      try {
+        this.conceptFormation.process(
+          pattern.id,
+          pattern.modality,
+          pattern.centroid,
+          pattern.encounters,
+        );
+      } catch (error) {
+        console.error(
+          `ConceptFormation reconstruction failed for pattern ${pattern.id}:`,
+          error,
+        );
+      }
+    }
+  }
+
+  private updateWorkingMemoryConcept(
+    assignment: { conceptId: string | null },
+    patternId: string,
+    observationId: string,
+  ): void {
+    if (!assignment.conceptId || !this.pendingWorkspaceEntryId) return;
+    const entry = this.workingMemory.get(this.pendingWorkspaceEntryId);
+    if (!entry) return;
+    if (entry.sourceObservationId !== observationId) return;
+    this.workingMemory.update(entry.id, {
+      patternIds: [patternId],
+      metadata: {
+        ...entry.metadata,
+        conceptId: assignment.conceptId,
+        patternId,
+      },
+    });
+  }
+
   start(): void {
     if (this.running) return;
 
@@ -174,8 +251,7 @@ export class Arcon {
       throw new Error("Arcon is not running.");
     }
 
-    // Publish the observation to Working Memory as active context.
-    this.workingMemory.add({
+    const workspaceEntry = this.workingMemory.add({
       type: "observation",
       content: observation,
       source: "Arcon",
@@ -183,12 +259,17 @@ export class Arcon {
       patternIds: [],
     });
 
-    this.events.publish({
-      id: randomUUID(),
-      type: "OBSERVATION_RECEIVED",
-      timestamp: Date.now(),
-      payload: observation,
-    });
+    this.pendingWorkspaceEntryId = workspaceEntry.id;
+    try {
+      this.events.publish({
+        id: randomUUID(),
+        type: "OBSERVATION_RECEIVED",
+        timestamp: Date.now(),
+        payload: observation,
+      });
+    } finally {
+      this.pendingWorkspaceEntryId = null;
+    }
 
     this.events.publish({
       id: randomUUID(),
@@ -212,6 +293,7 @@ export class Arcon {
       () => this.patternStore.close(),
       () => this.episodicMemory.close(),
       () => this.semanticMemory?.close(),
+      () => this.conceptFormation.close(),
     ]) {
       try {
         close();

@@ -56,6 +56,11 @@ No required environment variables. The default database path is
   new `EpisodicMemory` using the same `databasePath`).
 - `semanticMemory` — optional pre-built `SemanticMemory` instance (default: a
   new `SemanticMemory` using the same `databasePath`).
+- `conceptFormation` — optional pre-built `ConceptFormation` instance
+  (default: a new `ConceptFormation` with threshold 0.25). Concepts are
+  in-memory derived state rebuilt from persisted patterns on startup.
+- `conceptSimilarityThreshold` — optional ConceptFormation threshold
+  (default 0.25) used when no `conceptFormation` instance is injected.
 - `workingMemory` — optional pre-built `WorkingMemory` instance (default: a
   new `WorkingMemory` with `maxEntries: 100`).
 
@@ -92,7 +97,7 @@ modified by the test suite.
 
 - `src/index.ts` — application entry point
 - `src/core/` — Arcon runtime, EventBus, types
-- `src/cognition/` — attention, prediction, association, learning
+- `src/cognition/` — attention, concept-formation, prediction, association, learning
 - `src/memory/` — PatternStore (SQLite), WorkingMemory (active cognitive
   workspace), EpisodicMemory (persistent experience history),
   SemanticMemory (evidence-backed candidate knowledge)

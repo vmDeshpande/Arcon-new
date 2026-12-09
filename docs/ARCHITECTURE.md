@@ -28,6 +28,11 @@ demonstration sequence (A → B learning, then an unexpected C), logs
   observation against stored prototypes by Euclidean distance (similarity
   threshold 0.15), creates new prototypes for novel input, updates centroids
   incrementally, tracks encounters, familiarity, novelty and attention.
+- `concept-formation/ConceptFormation.ts` — groups distinct Attention
+  patterns into higher-level concepts by nearest-centroid assignment
+  (similarity threshold 0.25, RMS Euclidean distance) with unique
+  pattern→concept membership. In-memory derived state; reconstructed from
+  persisted patterns on startup. See "Concept Formation" below.
 - `prediction/PredictionSystem.ts` — first- and second-order successor-count
   prediction. Maintains transition counts per context, predicts the most
   frequent successor, reports `probabilityOfActual` and `predictionError`
@@ -131,8 +136,10 @@ Working Memory  (observation entry added to active context)
       │
       ▼
 AttentionSystem  (match/create pattern, familiarity, novelty)
-      │
-      ├─► AssociativeMemory.observe  (co-occurrence)
+       │
+       ├─► ConceptFormation  (group pattern into concept → WorkingMemory)
+       │
+       ├─► AssociativeMemory.observe  (co-occurrence)
       │
       ▼
 PredictionSystem  (successor prediction, prediction error)
@@ -166,9 +173,9 @@ WORKSPACE_UPDATED
    update events. The handler also records one episodic memory entry per
    observation. Throws if not running.
 4. `stop()` stops the Python worker, closes the SQLite store, closes the
-   EpisodicMemory connection, and closes the SemanticMemory connection. All
-   close operations are attempted independently; if one fails, the others
-   still run.
+   EpisodicMemory connection, closes the SemanticMemory connection, and
+   closes ConceptFormation. All close operations are attempted independently;
+   if one fails, the others still run.
 
 ### TypeScript and Python boundary
 
@@ -383,4 +390,156 @@ Relationship with PatternStore:
   relationships derived from experience).
 - Pattern IDs are opaque identifiers, not semantic concepts. Semantic Memory
   does not fabricate meaning from them.
+
+### Concept Formation (`src/cognition/concept-formation/ConceptFormation.ts`)
+
+Concept Formation groups distinct Attention patterns into higher-level
+concepts, entirely from Arcon's own pattern experience. No externally
+supplied labels, names or semantics are used.
+
+Pattern vs concept responsibilities:
+
+- **Pattern** (AttentionSystem, persisted): a prototype summarizing a set of
+  similar observations, with its own centroid, encounter count and
+  familiarity. Pattern IDs are the durable references.
+- **Concept** (ConceptFormation, in-memory only): a group of distinct
+  patterns whose centroids are mutually close. A concept has no name or
+  meaning beyond the statistical grouping of its member patterns.
+
+Algorithm (incremental prototype clustering, leader-follower style):
+
+1. On first processing of a pattern, compute the RMS Euclidean distance from
+   the pattern centroid to every existing concept centroid of the same
+   modality and feature dimension.
+2. Assign the pattern to the nearest concept when that distance is at or
+   below the threshold (`distance <= threshold`, default 0.25); otherwise
+   create a new concept containing only that pattern. Patterns are never
+   forced into an existing concept: a genuinely unseen category forms its own
+   concept. The reported assignment status is therefore always `assigned`
+   for successful processing; `unassigned` is reserved and never returned by
+   this policy.
+3. A concept centroid is the **unweighted mean of its member pattern
+   centroids**. Each distinct pattern contributes equally; encounter counts
+   are informational only (summed into `encounterCount`) and never weight
+   the geometry. The pattern centroid already summarizes its observations;
+   ConceptFormation groups patterns, not raw observations.
+4. Concepts never combine different modalities or different feature
+   dimensions. Candidates are filtered by both before any distance is
+   computed.
+
+Repeated-pattern processing (mandatory invariant):
+
+- ConceptFormation keeps an explicit membership record per pattern:
+  `patternId -> { conceptId, modality, centroid, encounters }`, plus each
+  concept's member list (the reverse mapping).
+- Reprocessing the same pattern with an identical centroid is idempotent:
+  membership, member counts and the concept centroid are unchanged (only the
+  informational encounter count is refreshed if it changed).
+- Reprocessing with an updated centroid **replaces** the previous
+  contribution and recomputes the concept centroid from the current member
+  centroids. Membership stays unique: every pattern belongs to at most one
+  concept, appears at most once in it, and every stored concept centroid
+  equals the mean of its member contributions.
+- **Migration is not supported.** A pattern keeps its original concept for
+  its lifetime, even if its centroid drifts. This is a deliberate, safe,
+  deterministic policy: membership is stable and verifiable, at the cost
+  that an early misassignment is never corrected. Pattern modality and
+  dimension are likewise fixed; an update attempting to change either is
+  rejected before any state is mutated.
+- All inputs are validated (finite positive threshold; non-empty pattern id,
+  modality and centroid; finite centroid values and encounter counts) before
+  any map is modified, so a rejected call leaves state untouched.
+
+Language decision (documented): ConceptFormation is implemented in
+TypeScript inside the cognitive runtime, not Python. The algorithm is
+incremental prototype clustering needing only simple vector distances; it
+consumes AttentionSystem output directly and its state belongs to Arcon's
+runtime. A Python worker round trip would add IPC, state-synchronization and
+failure-handling complexity with no demonstrated numerical benefit. Python
+remains optional for offline experiments only. No new dependency (e.g. NumPy)
+is introduced, the NDJSON protocol is unchanged, and ConceptFormation owns
+no SQLite tables.
+
+Deterministic reconstruction:
+
+- Concepts are derived state and are not persisted. On startup Arcon loads
+  all persisted patterns from PatternStore, sorts them by `lastSeenAt`
+  ascending then pattern ID, and replays them through ConceptFormation in
+  that order. `StoredPattern` has no creation timestamp (`lastSeenAt` is
+  updated on every encounter), so this is the best available stable ordering
+  for a given persisted snapshot; it is deterministic for that snapshot but
+  can shift as patterns are encountered again.
+- Incremental clustering is order-sensitive in general. The same input order
+  always yields identical membership sets and centroid values (verified by
+  tests), and restart reconstruction reproduces the same partition, while a
+  deliberately changed order can produce a different partition (also
+  verified by tests on a crafted case).
+- Concept IDs are random UUIDs, session-local to the ConceptFormation
+  instance. They are never stored in EpisodicMemory or any persistent
+  record; pattern IDs remain the durable references. Across a restart the
+  same partition reappears under different concept IDs.
+
+Integration and failure behavior:
+
+- `Arcon` constructs a `ConceptFormation` (or accepts one via constructor
+  option `conceptFormation`, with optional `conceptSimilarityThreshold`) and
+  exposes it as `arcon.conceptFormation`. `Arcon.stop()` closes it with the
+  other modules.
+- After AttentionSystem produces a pattern, the observation handler reads
+  the persisted pattern via `PatternStore.getPattern` and processes it in
+  ConceptFormation inside an isolated try/catch. A ConceptFormation failure
+  is logged with `console.error` (the existing convention) and never blocks
+  association, prediction, learning, EpisodicMemory or SemanticMemory.
+- The resulting `conceptId` (and `patternId`) are written into the current
+  WorkingMemory observation entry's metadata, preserving unrelated metadata,
+  using the existing `WorkingMemory.update` API (`observe()` captures the
+  entry ID returned by `add()` and the handler updates that entry). The
+  entry's `patternIds` becomes `[patternId]`. EpisodicMemory records are
+  unchanged and never contain the transient concept ID.
+- No new EventBus event types are introduced; existing
+  `ATTENTION_UPDATED` / `PREDICTION_UPDATED` / `LEARNING_UPDATED` /
+  `WORKSPACE_UPDATED` behavior is preserved.
+
+Controlled experiment (Milestone 10.2 correction + Milestone 11):
+
+- Five-dimensional vectors; two known categories (A, B), each with two
+  sub-clusters 0.20 RMS apart (between the 0.15 pattern threshold and the
+  0.25 concept threshold); categories are ≥0.40 RMS apart; bounded uniform
+  noise ±0.015 per dimension; 10 training observations per sub-cluster in
+  round-robin order; 3 fresh held-out observations per sub-cluster.
+- The Milestone 10.1 unseen vector (~0.15 RMS from the completed concept
+  centroids under that design) was invalid: at 0.15 ≤ 0.25 it would simply
+  be absorbed into a known concept. The replacement unseen category U has
+  sub-centers ≥0.50 RMS from the ideal known concept centroids (≥0.47 under
+  worst-case noise), ≥0.40 RMS from every known pattern center, and its two
+  sub-clusters are 0.20 RMS apart so it forms its own patterns and its own
+  concept. Boundary probe `[0.4]×5` sits 0.20 from the nearest patterns and
+  0.30 from both ideal concept centroids, so it forms an isolated pattern
+  and concept; the category-A midpoint `[0.1]×5` reuses an A pattern and the
+  A concept; far OOD `[1.6]×5` is isolated.
+- Worst-case margins at ε=0.015: same-category pattern creation distance
+  ∈ [0.17, 0.23] (> 0.15), same-category concept merge distance ≤ 0.23
+  (≤ 0.25), within-pattern match distance ≤ 0.03, unseen-to-known-concept
+  distance ≥ 0.47. Verified actuals (seeds 42/7/123, full Arcon pipeline):
+  pattern-create distances 0.199–0.211, concept-merge distances at creation
+  0.199–0.211, cross-category concept distance at creation ≈0.497, maximum
+  within-pattern match distance ≤0.018, trained pattern-centroid distances
+  0.198–0.202 within category and ≥0.399 across categories, unseen pattern
+  centroids ≥0.4995 from the trained known concept centroids.
+- Results per seed (42, 7, 123) and aggregate: exactly 4 training patterns
+  in 2 concepts; pattern-level ARI 1.0; held-out observation accuracy 1.0
+  (12/12 known per seed); observation-level ARI 1.0; 0 false merges and
+  0 false splits; unseen isolation 1.0 (6/6 per seed); membership stability
+  through held-out processing 1.0. Held-out observations are fresh noise
+  draws continuing the seeded stream, not copies of training observations.
+  Ground-truth labels exist only in the evaluator; Arcon never receives
+  them. This demonstrates statistical grouping and generalization over
+  synthetic vectors only — not semantic understanding or biological
+  grounding.
+
+Known limitations: flat (non-hierarchical) concepts only; no split/merge,
+drift detection, multiple prototypes per concept, or migration (see above);
+single configurable global threshold; order-sensitive incremental
+assignment; session-local concept identity. Deferred improvements are listed
+in `docs/RESEARCH.md` and `docs/BETA_STATUS.md`.
 

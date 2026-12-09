@@ -91,6 +91,41 @@ export class PatternStore {
     `);
   }
 
+  getPattern(id: string): StoredPattern | null {
+    if (!id || typeof id !== "string") {
+      throw new Error("Pattern id must be a non-empty string.");
+    }
+
+    const row = this.db
+      .prepare(
+        `
+      SELECT id, modality, centroid, encounters, familiarity, last_seen_at
+      FROM patterns WHERE id = ?
+    `,
+      )
+      .get(id) as
+        | {
+            id: string;
+            modality: StoredPattern["modality"];
+            centroid: string;
+            encounters: number;
+            familiarity: number;
+            last_seen_at: number;
+          }
+        | undefined;
+
+    if (!row) return null;
+
+    return {
+      id: row.id,
+      modality: row.modality,
+      centroid: JSON.parse(row.centroid) as number[],
+      encounters: row.encounters,
+      familiarity: row.familiarity,
+      lastSeenAt: row.last_seen_at,
+    };
+  }
+
   loadAll(): StoredPattern[] {
     const rows = this.db.prepare("SELECT * FROM patterns").all() as {
       id: string;

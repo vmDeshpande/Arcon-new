@@ -51,8 +51,12 @@ demonstration sequence (A → B learning, then an unexpected C), logs
   (Global Workspace). Holds observations, goals, memory references, cognitive
   results and task state with activation scoring and deterministic eviction.
   Ephemeral; not persisted to SQLite.
-- `EpisodicMemory.ts` — placeholder file for a future persistent episodic
-  memory subsystem. No implementation yet; reserved for the next milestone.
+- `EpisodicMemory.ts` — persistent experience history (Episodic Memory).
+  Stores one episode per observation processed by Arcon, including the
+  original observation and its cognitive outcomes (attention, prediction,
+  learning). Survives process restarts. Shares the `data/arcon.db` SQLite
+  file through its own connection and an `episodes` table; Python must not
+  access it.
 
 Tables (PatternStore):
 
@@ -63,6 +67,12 @@ Tables (PatternStore):
 - `prediction_errors` — id, timestamp, actual/previous pattern ids, error,
   classification
 - `pattern_associations` — pattern_a, pattern_b, count, last_associated_at
+
+Tables (EpisodicMemory, same `data/arcon.db` file):
+
+- `episodes` — id, timestamp, modality, observation (JSON), pattern_id,
+  attention (JSON), prediction (JSON), learning (JSON), source, metadata
+  (JSON), created_at
 
 Schema is created with `CREATE TABLE IF NOT EXISTS` and is not migrated at
 runtime.
@@ -121,6 +131,9 @@ LearningEngine    (classification, adaptive learning rate)
       ▼
 PatternStore      (SQLite persistence)
       │
+      ▼
+EpisodicMemory    (one episode per observation: observation + outcomes)
+      │
 EventBus publishes: ATTENTION_UPDATED, PREDICTION_UPDATED, LEARNING_UPDATED,
 WORKSPACE_UPDATED
 ```
@@ -135,8 +148,10 @@ WORKSPACE_UPDATED
    Python worker, logs restored pattern count, publishes `ARCON_STARTED`.
 3. `observe(observation)` publishes `OBSERVATION_RECEIVED`, which flows through
    attention → association → prediction → learning and publishes the three
-   update events. Throws if not running.
-4. `stop()` stops the Python worker and closes the SQLite store.
+   update events. The handler also records one episodic memory entry per
+   observation. Throws if not running.
+4. `stop()` stops the Python worker, closes the SQLite store and closes the
+   EpisodicMemory connection.
 
 ### TypeScript and Python boundary
 
@@ -205,4 +220,71 @@ Integration:
   competing event system.
 - Working Memory is in-memory and ephemeral; it is not persisted to SQLite.
 - Python must not independently access or modify Working Memory.
+
+### Episodic Memory (`src/memory/EpisodicMemory.ts`)
+
+Episodic Memory is Arcon's persistent experience history. It records one
+episode per observation processed by Arcon, capturing what happened, when it
+happened, under what context, and what cognitive outcomes followed. Unlike
+Working Memory (temporary, bounded, in-memory), Episodic Memory is persistent
+and survives process restarts.
+
+Episode record:
+
+- `id` — unique episode identifier.
+- `timestamp` — when the experience occurred (observation timestamp).
+- `modality` — sensory modality (`audio` | `vision` | `other`).
+- `observation` — the original observation (deep-copied, immutable).
+- `patternId` — resulting pattern id from Attention, when available.
+- `attention` — attention outcome (match status, novelty, familiarity, attention).
+- `prediction` — prediction outcome (predicted pattern, probability, error).
+- `learning` — learning outcome (classification, learning rate).
+- `source` — provenance (who recorded the episode).
+- `metadata` — optional contextual metadata.
+
+Cognitive outcome blocks (`attention`, `prediction`, `learning`) are `null`
+when not applicable; missing information is never fabricated.
+
+Language decision (documented): Episodic Memory is implemented in TypeScript
+as part of the cognitive runtime, for the same reasons as Working Memory. It
+shares the `data/arcon.db` SQLite file through its own `better-sqlite3`
+connection and `episodes` table; Python never owns or accesses it.
+
+Capacity and lifecycle:
+
+- Episodes are append-only; no automatic pruning or summarization in this
+  milestone. (Pruning and consolidation are deferred to future milestones.)
+- Retrieval is bounded by explicit `limit` on every query; no unbounded
+  full-history loading.
+- All reads return deep-cloned snapshots; callers cannot mutate stored data.
+
+Integration:
+
+- `Arcon` constructs an `EpisodicMemory` (or accepts one via constructor
+  option `episodicMemory`) and exposes it as `arcon.episodicMemory`.
+- On every `observe()`, the `OBSERVATION_RECEIVED` handler records exactly one
+  episode after computing attention, prediction and learning results. One
+  observation = one episode; no duplicates.
+- The episode is recorded synchronously within `observe()`, so it is durable
+  before `observe()` returns.
+- Episodic Memory does not replace the EventBus and does not introduce a
+  competing event system.
+- Python must not independently access or modify Episodic Memory.
+- `Arcon.stop()` closes the EpisodicMemory connection.
+
+Relationship with Working Memory:
+
+- Working Memory = temporary active context (bounded, in-memory, ephemeral).
+- Episodic Memory = persistent experience history (append-only, SQLite, survives restart).
+- Working Memory entries are not automatically persisted as episodes. Arcon
+  coordinates the transition from an observation and its cognitive outcomes
+  into an episodic record.
+
+Relationship with PatternStore:
+
+- PatternStore = statistical cognitive state (patterns, transitions,
+  prediction errors, associations).
+- Episodic Memory = experiential records (individual observations + outcomes).
+- They are distinct concepts; Episodic Memory does not duplicate PatternStore's
+  statistical responsibilities.
 

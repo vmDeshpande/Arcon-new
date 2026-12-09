@@ -3,7 +3,7 @@
 The implemented cognitive loop:
 
 ```
-Observation → Working Memory → Attention → Association → Prediction → Learning → PatternStore
+Observation → Working Memory → Attention → Association → Prediction → Learning → PatternStore → EpisodicMemory
 ```
 
 Each step runs on every observation received by the Arcon runtime
@@ -105,6 +105,34 @@ SQLite (`better-sqlite3`) persistence, default `data/arcon.db`. Stores
 patterns, second-order transitions, prediction errors and associations. The
 PatternStore is the sole owner of the database; state survives restart.
 
+## 8. Episodic Memory (`src/memory/EpisodicMemory.ts`)
+
+Episodic Memory is Arcon's persistent experience history. On every
+`observe()`, the `OBSERVATION_RECEIVED` handler records one episode after
+computing attention, prediction and learning results. One observation =
+exactly one episode; no duplicates.
+
+An episode captures:
+
+- The original observation (deep-copied, immutable).
+- The resulting pattern id (from Attention), when available.
+- Attention outcome: match status, novelty, familiarity, attention score.
+- Prediction outcome: predicted pattern, probability of actual, prediction error.
+- Learning outcome: classification (`novel` | `predictable` |
+  `sequence_error` | `unpredicted`), learning rate.
+- Source/provenance and optional metadata.
+
+Cognitive outcome blocks are `null` when not applicable; missing information
+is never fabricated. Episodes are stored in an `episodes` table in the
+`data/arcon.db` SQLite file (EpisodicMemory owns its own connection), so they
+survive process restarts. Retrieval is by id, recency, pattern id, or
+timestamp range, each with an explicit limit. All reads return deep-cloned
+snapshots. Episodes are append-only; no automatic pruning or summarization in
+this milestone.
+
+Episodic Memory is implemented in TypeScript (cognitive runtime), not Python,
+for the same reasons as Working Memory. Python never owns or accesses it.
+
 ## Distinctions
 
 - **Pattern recognition** (Attention): matching an observation to a known
@@ -118,6 +146,8 @@ PatternStore is the sole owner of the database; state survives restart.
   patterns within a time window.
 - **Active cognitive context** (Working Memory): the bounded, currently
   relevant workspace distinct from persistent pattern memory.
+- **Persistent experience history** (EpisodicMemory): one recorded episode per
+  observation, including cognitive outcomes, stored durably in SQLite.
 
 ## Cognitive independence principle
 

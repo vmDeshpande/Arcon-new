@@ -8,6 +8,7 @@ import { WorkerSupervisor } from "../infrastructure/WorkerSupervisor.js";
 import { AssociativeMemory } from "../cognition/association/AssociativeMemory.js";
 import { LearningEngine } from "../cognition/learning/LearningEngine.js";
 import { WorkingMemory } from "../memory/WorkingMemory.js";
+import { EpisodicMemory } from "../memory/EpisodicMemory.js";
 
 import type { Observation } from "./types.js";
 
@@ -22,12 +23,13 @@ export class Arcon {
 
   readonly audioPipeline?: any;
   readonly workingMemory: WorkingMemory;
+  readonly episodicMemory: EpisodicMemory;
   private workerSupervisor?: WorkerSupervisor;
   private pythonEnabled: boolean;
 
   private running = false;
 
-  constructor(options?: { audioPipeline?: any; pythonEnabled?: boolean; repoRoot?: string; databasePath?: string; workingMemory?: WorkingMemory }) {
+  constructor(options?: { audioPipeline?: any; pythonEnabled?: boolean; repoRoot?: string; databasePath?: string; workingMemory?: WorkingMemory; episodicMemory?: EpisodicMemory }) {
     this.patternStore = new PatternStore(options?.databasePath ?? "data/arcon.db");
 
     this.learning = new LearningEngine({ store: this.patternStore });
@@ -50,9 +52,14 @@ export class Arcon {
 
     this.workingMemory = options?.workingMemory ?? new WorkingMemory();
 
+    this.episodicMemory =
+      options?.episodicMemory ??
+      new EpisodicMemory({ databasePath: options?.databasePath ?? "data/arcon.db" });
+
     this.events.subscribe<Observation>("OBSERVATION_RECEIVED", (event) => {
-      const result = this.attention.process(event.payload);
-      this.associative.observe(result.patternId, event.payload.timestamp);
+      const observation = event.payload;
+      const result = this.attention.process(observation);
+      this.associative.observe(result.patternId, observation.timestamp);
       const prediction = this.prediction.observe(result.patternId);
 
       const learningResult = this.learning.process({
@@ -61,7 +68,35 @@ export class Arcon {
         previousPatternId2: prediction.previousPatternId2,
         predictionError: prediction.predictionError,
         isNewPattern: result.isNewPattern,
-        timestamp: event.payload.timestamp,
+        timestamp: observation.timestamp,
+      });
+
+      // Record one episodic memory entry per observation, capturing the
+      // original observation together with its cognitive outcomes. All results
+      // are available synchronously here; one OBSERVATION_RECEIVED per observe()
+      // guarantees exactly one episode per observation with no duplicates.
+      this.episodicMemory.record({
+        observation,
+        patternId: result.patternId,
+        attention: {
+          patternId: result.patternId,
+          matchStatus: result.matchStatus,
+          isNewPattern: result.isNewPattern,
+          novelty: result.novelty,
+          familiarity: result.familiarity,
+          attention: result.attention,
+        },
+        prediction: {
+          predictedPatternId: prediction.predictedPatternId,
+          probabilityOfActual: prediction.probabilityOfActual,
+          predictionError: prediction.predictionError,
+          predictionAvailable: prediction.predictionAvailable,
+        },
+        learning: {
+          classification: learningResult.classification,
+          learningRate: learningResult.learningRate,
+        },
+        source: "Arcon",
       });
 
       this.events.publish({
@@ -151,6 +186,7 @@ export class Arcon {
       this.workerSupervisor.stop().catch(() => {});
     }
     this.patternStore.close();
+    this.episodicMemory.close();
 
     console.log("Arcon stopped.");
   }

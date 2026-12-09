@@ -74,3 +74,29 @@ capacity/eviction, context management, validation, and Arcon integration).
 Verified result with Working Memory: **78 tests passing, 1 pre-existing
 Windows `EBUSY` cleanup flake** in `tests/Prediction.test.ts` (test logic
 passes; temporary directory removal races a SQLite file lock).
+
+## Milestone 8 — Episodic Memory & Contextual Recall (implemented)
+
+A persistent Episodic Memory has been added as `src/memory/EpisodicMemory.ts`,
+integrated into `Arcon` (`src/core/Arcon.ts`).
+
+- Implemented in TypeScript (cognitive runtime), not Python.
+- Records one episode per observation processed by Arcon, including the
+  original observation and its cognitive outcomes (attention, prediction,
+  learning).
+- Persisted in an `episodes` table in `data/arcon.db` (own `better-sqlite3`
+  connection); survives process restarts.
+- Retrieval API: `get(id)`, `getRecent(limit)`, `getByPatternId(patternId,
+  limit)`, `getByTimestampRange(start, end, limit)` — all bounded by an
+  explicit limit, deterministic ordering, deep-cloned snapshots.
+- Append-only; no automatic pruning or summarization in this milestone.
+- Integrates via the existing `OBSERVATION_RECEIVED` handler (one episode per
+  observation, no duplicates); no competing event system.
+- Python must not access or modify Episodic Memory.
+
+Tests: `tests/EpisodicMemory.test.ts` (28 tests covering recording, retrieval,
+persistence across restart, integrity, and Arcon integration).
+
+Verified result with Episodic Memory: **106 tests passing, 1 pre-existing
+Windows `EBUSY` cleanup flake** in `tests/Prediction.test.ts` (test logic
+passes; temporary directory removal races a SQLite file lock).

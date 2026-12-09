@@ -50,6 +50,8 @@ No required environment variables. The default database path is
 - `audioPipeline` — optional object with an `observe` method for audio input.
 - `pythonEnabled` — start the optional Python worker (default `false`).
 - `repoRoot` — repository root used to resolve the Python worker path.
+- `workingMemory` — optional pre-built `WorkingMemory` instance (default: a
+  new `WorkingMemory` with `maxEntries: 100`).
 
 ## Running Arcon
 
@@ -85,7 +87,8 @@ modified by the test suite.
 - `src/index.ts` — application entry point
 - `src/core/` — Arcon runtime, EventBus, types
 - `src/cognition/` — attention, prediction, association, learning
-- `src/memory/` — PatternStore (SQLite)
+- `src/memory/` — PatternStore (SQLite), WorkingMemory (active cognitive
+  workspace), EpisodicMemory (placeholder for future milestone)
 - `src/perception/audio/` — audio capture, pipeline, PCM features, segmenter
 - `src/infrastructure/` — Python worker, supervisor, protocol
 - `tests/` — vitest test suite

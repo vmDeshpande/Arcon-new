@@ -7,6 +7,7 @@ import { PredictionSystem } from "../cognition/prediction/PredictionSystem.js";
 import { WorkerSupervisor } from "../infrastructure/WorkerSupervisor.js";
 import { AssociativeMemory } from "../cognition/association/AssociativeMemory.js";
 import { LearningEngine } from "../cognition/learning/LearningEngine.js";
+import { WorkingMemory } from "../memory/WorkingMemory.js";
 
 import type { Observation } from "./types.js";
 
@@ -20,12 +21,13 @@ export class Arcon {
   readonly associative: AssociativeMemory;
 
   readonly audioPipeline?: any;
+  readonly workingMemory: WorkingMemory;
   private workerSupervisor?: WorkerSupervisor;
   private pythonEnabled: boolean;
 
   private running = false;
 
-  constructor(options?: { audioPipeline?: any; pythonEnabled?: boolean; repoRoot?: string; databasePath?: string }) {
+  constructor(options?: { audioPipeline?: any; pythonEnabled?: boolean; repoRoot?: string; databasePath?: string; workingMemory?: WorkingMemory }) {
     this.patternStore = new PatternStore(options?.databasePath ?? "data/arcon.db");
 
     this.learning = new LearningEngine({ store: this.patternStore });
@@ -45,6 +47,8 @@ export class Arcon {
     });
 
     this.prediction = new PredictionSystem(this.patternStore, 2);
+
+    this.workingMemory = options?.workingMemory ?? new WorkingMemory();
 
     this.events.subscribe<Observation>("OBSERVATION_RECEIVED", (event) => {
       const result = this.attention.process(event.payload);
@@ -115,11 +119,27 @@ export class Arcon {
       throw new Error("Arcon is not running.");
     }
 
+    // Publish the observation to Working Memory as active context.
+    this.workingMemory.add({
+      type: "observation",
+      content: observation,
+      source: "Arcon",
+      sourceObservationId: observation.id,
+      patternIds: [],
+    });
+
     this.events.publish({
       id: randomUUID(),
       type: "OBSERVATION_RECEIVED",
       timestamp: Date.now(),
       payload: observation,
+    });
+
+    this.events.publish({
+      id: randomUUID(),
+      type: "WORKSPACE_UPDATED",
+      timestamp: Date.now(),
+      payload: { entryCount: this.workingMemory.getEntryCount() },
     });
   }
 

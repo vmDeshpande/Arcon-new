@@ -48,7 +48,9 @@ TypeScript owns the cognitive runtime and persistent cognitive state:
 
 - `src/core/` — Arcon lifecycle, event bus, types
 - `src/cognition/` — attention, prediction, association, learning
-- `src/memory/` — PatternStore (SQLite, sole database owner)
+- `src/memory/` — PatternStore (SQLite, sole database owner), WorkingMemory
+  (active cognitive workspace / Global Workspace), EpisodicMemory
+  (placeholder, future milestone)
 - `src/perception/audio/` — optional audio pipeline
 - `src/infrastructure/` — optional Python worker supervisor (NDJSON over
   stdin/stdout)
@@ -58,7 +60,7 @@ accesses the database. No pretrained LLM is used as the cognitive core.
 
 ## Cognitive processing pipeline
 
-Observation → Attention → Prediction → Learning → Association → PatternStore
+Observation → Working Memory → Attention → Association → Prediction → Learning → PatternStore
 
 See `docs/COGNITIVE_ARCHITECTURE.md` for what each component currently does,
 and what is explicitly not implemented.

@@ -52,3 +52,25 @@ READY WITH DOCUMENTED LIMITATIONS means the Beta cognitive core works and is
 verified by tests, with the limitations above explicitly known and accepted.
 It does not mean Arcon is complete, generally intelligent, or equivalent to
 any biological system.
+
+## Milestone 7 — Working Memory / Global Workspace (implemented)
+
+A bounded, in-memory Working Memory / Global Workspace has been added as
+`src/memory/WorkingMemory.ts`, integrated into `Arcon` (`src/core/Arcon.ts`).
+
+- Implemented in TypeScript (cognitive runtime), not Python.
+- Maintains active cognitive context: observations, goals, memory references,
+  cognitive results, task state.
+- Configurable capacity (`maxEntries`, default 100) with deterministic eviction
+  (expired first, then lowest activation, then oldest); active goals protected.
+- Immutable snapshots; in-memory and ephemeral (not persisted to SQLite).
+- Integrates via the existing EventBus (`WORKSPACE_UPDATED`); no competing
+  event system.
+- Python must not access or modify Working Memory.
+
+Tests: `tests/WorkingMemory.test.ts` (27 tests covering basic operation,
+capacity/eviction, context management, validation, and Arcon integration).
+
+Verified result with Working Memory: **78 tests passing, 1 pre-existing
+Windows `EBUSY` cleanup flake** in `tests/Prediction.test.ts` (test logic
+passes; temporary directory removal races a SQLite file lock).

@@ -3,7 +3,7 @@
 The implemented cognitive loop:
 
 ```
-Observation → Attention → Prediction → Learning → Association → PatternStore
+Observation → Working Memory → Attention → Association → Prediction → Learning → PatternStore
 ```
 
 Each step runs on every observation received by the Arcon runtime
@@ -17,7 +17,35 @@ source string. Features are observations, not semantic meanings. Arcon does
 not perform speech recognition, vision understanding, or any pretrained model
 inference.
 
-## 2. Attention (`src/cognition/attention/AttentionSystem.ts`)
+## 2. Working Memory / Global Workspace (`src/memory/WorkingMemory.ts`)
+
+Working Memory is Arcon's active, bounded cognitive workspace. On every
+`observe()`, the incoming observation is added to Working Memory as active
+context before the cognitive pipeline processes it.
+
+Working Memory:
+
+- Maintains recent contextual information (observations, goals, memory
+  references, cognitive results, task state) as typed workspace entries.
+- Tracks each entry's origin (`source` module), `sourceObservationId`,
+  creation and activation timestamps.
+- Maintains an activation/relevance score (0–1) per entry.
+- Enforces a configurable capacity limit (`maxEntries`, default 100) with
+  deterministic eviction: expired entries first (active goals exempt), then
+  lowest activation, then oldest creation timestamp.
+- Protects the currently active goal (set via `setGoal()`) from eviction.
+- Returns immutable snapshots so callers cannot mutate internal state.
+- Is in-memory and ephemeral; it is not persisted to SQLite.
+
+Working Memory does not replace the EventBus. Arcon publishes a
+`WORKSPACE_UPDATED` event on the existing EventBus whenever the workspace
+changes. It provides a shared, controlled context through which cognitive
+modules can exchange relevant information.
+
+Entry type: `observation` | `goal` | `memory_reference` | `cognitive_result` |
+`task_state`.
+
+## 3. Attention (`src/cognition/attention/AttentionSystem.ts`)
 
 Online prototype clustering:
 
@@ -33,7 +61,14 @@ Online prototype clustering:
 - Produces `patternId`, `matchStatus` (`new` | `matched`), `isNewPattern`,
   `novelty`, `familiarity`, `attention`, `distance` and `threshold`.
 
-## 3. Prediction (`src/cognition/prediction/PredictionSystem.ts`)
+## 4. Association (`src/cognition/association/AssociativeMemory.ts`)
+
+Sliding-window co-occurrence memory: each observation forms associations with
+other patterns observed within the configurable time gap and observation
+window. Pair keys are canonical (sorted), self-association is excluded.
+Strength is count-normalized with time decay. Persisted to SQLite.
+
+## 5. Prediction (`src/cognition/prediction/PredictionSystem.ts`)
 
 First- and second-order successor-count prediction (Arcon runs with context
 length 2):
@@ -49,7 +84,7 @@ length 2):
 - Reports `predictionAvailable` (false when there is no history for the
   context), `previousPatternId`, `previousPatternId2`.
 
-## 4. Learning (`src/cognition/learning/LearningEngine.ts`)
+## 6. Learning (`src/cognition/learning/LearningEngine.ts`)
 
 Classifies each experience:
 
@@ -64,14 +99,7 @@ derives an adaptive learning rate between `baseLearningRate` (0.25) and
 decay it back toward baseline. History is bounded (default 100 records) and
 persisted in SQLite.
 
-## 5. Association (`src/cognition/association/AssociativeMemory.ts`)
-
-Sliding-window co-occurrence memory: each observation forms associations with
-other patterns observed within the configurable time gap and observation
-window. Pair keys are canonical (sorted), self-association is excluded.
-Strength is count-normalized with time decay. Persisted to SQLite.
-
-## 6. PatternStore (`src/memory/PatternStore.ts`)
+## 7. PatternStore (`src/memory/PatternStore.ts`)
 
 SQLite (`better-sqlite3`) persistence, default `data/arcon.db`. Stores
 patterns, second-order transitions, prediction errors and associations. The
@@ -88,6 +116,8 @@ PatternStore is the sole owner of the database; state survives restart.
   error.
 - **Associative memory** (AssociativeMemory): co-occurrence links between
   patterns within a time window.
+- **Active cognitive context** (Working Memory): the bounded, currently
+  relevant workspace distinct from persistent pattern memory.
 
 ## Cognitive independence principle
 

@@ -42,11 +42,19 @@ demonstration sequence (A → B learning, then an unexpected C), logs
   prediction error, and derives an adaptive learning rate between a base and a
   maximum. Bounded rolling history persisted to SQLite.
 
-### Persistence (`src/memory/PatternStore.ts`)
+### Persistence (`src/memory/`)
 
-SQLite database (`better-sqlite3`), default path `data/arcon.db`. The
-PatternStore is the sole owner of the database; Python must not access it.
-Tables:
+- `PatternStore.ts` — SQLite database (`better-sqlite3`), default path
+  `data/arcon.db`. The PatternStore is the sole owner of the database; Python
+  must not access it.
+- `WorkingMemory.ts` — in-memory, bounded active cognitive workspace
+  (Global Workspace). Holds observations, goals, memory references, cognitive
+  results and task state with activation scoring and deterministic eviction.
+  Ephemeral; not persisted to SQLite.
+- `EpisodicMemory.ts` — placeholder file for a future persistent episodic
+  memory subsystem. No implementation yet; reserved for the next milestone.
+
+Tables (PatternStore):
 
 - `patterns` — id, modality, centroid (JSON), encounters, familiarity,
   last_seen_at
@@ -97,6 +105,9 @@ constructor. Worker failures are isolated and do not take down the runtime.
 Observation (features)
       │
       ▼
+Working Memory  (observation entry added to active context)
+      │
+      ▼
 AttentionSystem  (match/create pattern, familiarity, novelty)
       │
       ├─► AssociativeMemory.observe  (co-occurrence)
@@ -110,8 +121,10 @@ LearningEngine    (classification, adaptive learning rate)
       ▼
 PatternStore      (SQLite persistence)
       │
-EventBus publishes: ATTENTION_UPDATED, PREDICTION_UPDATED, LEARNING_UPDATED
+EventBus publishes: ATTENTION_UPDATED, PREDICTION_UPDATED, LEARNING_UPDATED,
+WORKSPACE_UPDATED
 ```
+
 
 ### Lifecycle and shutdown
 
@@ -138,3 +151,58 @@ EventBus publishes: ATTENTION_UPDATED, PREDICTION_UPDATED, LEARNING_UPDATED
 - Python worker (`pythonEnabled: true`) — off by default.
 - Audio pipeline — not wired into `Arcon` by default; construct and attach
   manually for experiments.
+
+### Working Memory / Global Workspace (`src/memory/WorkingMemory.ts`)
+
+Working Memory is Arcon's active cognitive workspace — a bounded, in-memory,
+Global Workspace through which cognitive modules exchange relevant context.
+It is implemented in TypeScript as part of the active cognitive runtime.
+
+Language decision (documented): Working Memory is implemented in TypeScript,
+not Python, because it coordinates existing TypeScript cognitive modules,
+requires reliable in-memory state and event coordination more than advanced
+numerical computing, and SQLite/cognitive-state ownership already belongs to
+TypeScript. Python remains available as a computational subsystem through the
+existing NDJSON worker architecture but never owns or overwrites Arcon's
+cognitive memory. No LLM, embedding API, or external AI service is used.
+
+Core responsibilities:
+
+1. Receive new observations as workspace entries.
+2. Maintain recent contextual information (observations, goals, memory
+   references, cognitive results, task state).
+3. Track the currently active goal (protected from eviction).
+4. Maintain references to relevant patterns and memories.
+5. Track each entry's origin (source module), source observation id, and
+   timestamps.
+6. Maintain activation/relevance scores (0–1) where useful.
+7. Remove or deactivate expired information.
+8. Enforce configurable capacity limits with deterministic eviction.
+9. Provide immutable structured snapshots to cognitive modules.
+10. Reset or clear context safely.
+
+Workspace entry fields: `id`, `type` (observation | goal |
+memory_reference | cognitive_result | task_state), `content`, `source`,
+`sourceObservationId`, `createdAt`, `activatedAt`, `activation`, `expiresAt`,
+`patternIds`, `metadata`.
+
+Capacity and lifecycle policy:
+
+- `maxEntries` (default 100) — hard cap on active entries.
+- `maxAgeMs` (optional) — age-based expiry.
+- Eviction order: expired entries first (goals exempt), then lowest
+  activation, then oldest creation timestamp (goals exempt). Deterministic.
+- Goals set via `setGoal()` are protected from eviction.
+- All reads return immutable snapshots; callers cannot mutate internal state.
+
+Integration:
+
+- `Arcon` constructs a `WorkingMemory` (or accepts one via constructor
+  option `workingMemory`) and exposes it as `arcon.workingMemory`.
+- On every `observe()`, Arcon adds the observation as a workspace entry and
+  publishes a `WORKSPACE_UPDATED` event on the existing EventBus.
+- Working Memory does not replace the EventBus and does not introduce a
+  competing event system.
+- Working Memory is in-memory and ephemeral; it is not persisted to SQLite.
+- Python must not independently access or modify Working Memory.
+

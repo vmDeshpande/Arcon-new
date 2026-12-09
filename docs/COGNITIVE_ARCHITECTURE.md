@@ -1,0 +1,116 @@
+# Cognitive Architecture
+
+The implemented cognitive loop:
+
+```
+Observation → Attention → Prediction → Learning → Association → PatternStore
+```
+
+Each step runs on every observation received by the Arcon runtime
+(`src/core/Arcon.ts:49`).
+
+## 1. Observation
+
+An `Observation` (`src/core/types.ts`) carries an id, a sensory modality
+(`audio` | `vision` | `other`), a timestamp, numeric feature values and a
+source string. Features are observations, not semantic meanings. Arcon does
+not perform speech recognition, vision understanding, or any pretrained model
+inference.
+
+## 2. Attention (`src/cognition/attention/AttentionSystem.ts`)
+
+Online prototype clustering:
+
+- Compares the incoming features against stored prototypes of the same
+  modality and dimension using root-mean-square Euclidean distance.
+- If the nearest prototype is within the similarity threshold (0.15), the
+  observation is matched: encounters increment, familiarity is reinforced with
+  an adaptive learning rate, the centroid moves incrementally toward the new
+  observation, and familiarity recovers during periods without exposure
+  (half-life 1 hour).
+- Otherwise a new prototype is created with familiarity 0, novelty 1 and
+  attention 1.
+- Produces `patternId`, `matchStatus` (`new` | `matched`), `isNewPattern`,
+  `novelty`, `familiarity`, `attention`, `distance` and `threshold`.
+
+## 3. Prediction (`src/cognition/prediction/PredictionSystem.ts`)
+
+First- and second-order successor-count prediction (Arcon runs with context
+length 2):
+
+- Maintains transition counts per context (previous pattern, or previous
+  pattern pair).
+- Before learning the current transition, predicts the most frequent successor
+  for the current context and reports `probabilityOfActual` (observed
+  frequency of the actual successor) and `predictionError` =
+  `1 − probabilityOfActual`.
+- Evaluation happens before learning so the actual observation cannot leak
+  into its own prediction.
+- Reports `predictionAvailable` (false when there is no history for the
+  context), `previousPatternId`, `previousPatternId2`.
+
+## 4. Learning (`src/cognition/learning/LearningEngine.ts`)
+
+Classifies each experience:
+
+- `novel` — the pattern was new (novelty takes precedence).
+- `predictable` — prediction error at or below threshold (0.5).
+- `sequence_error` — prediction error above threshold.
+- `unpredicted` — no prediction was available and the pattern was known.
+
+Tracks an exponentially weighted moving average of prediction error and
+derives an adaptive learning rate between `baseLearningRate` (0.25) and
+`maxLearningRate` (0.9). Errors raise the rate; predictable observations
+decay it back toward baseline. History is bounded (default 100 records) and
+persisted in SQLite.
+
+## 5. Association (`src/cognition/association/AssociativeMemory.ts`)
+
+Sliding-window co-occurrence memory: each observation forms associations with
+other patterns observed within the configurable time gap and observation
+window. Pair keys are canonical (sorted), self-association is excluded.
+Strength is count-normalized with time decay. Persisted to SQLite.
+
+## 6. PatternStore (`src/memory/PatternStore.ts`)
+
+SQLite (`better-sqlite3`) persistence, default `data/arcon.db`. Stores
+patterns, second-order transitions, prediction errors and associations. The
+PatternStore is the sole owner of the database; state survives restart.
+
+## Distinctions
+
+- **Pattern recognition** (Attention): matching an observation to a known
+  prototype or creating a new one.
+- **Temporal prediction** (Prediction): forecasting the next pattern from
+  learned successor counts.
+- **Learning from prediction errors** (LearningEngine): classifying
+  experience and adjusting the learning rate from the EMA of prediction
+  error.
+- **Associative memory** (AssociativeMemory): co-occurrence links between
+  patterns within a time window.
+
+## Cognitive independence principle
+
+> Arcon must remain cognitively independent. External AI systems may teach,
+> explain, correct and provide information, but they must not replace Arcon's
+> own perception, memory, learning, reasoning or internal cognitive model.
+
+Source: `research/CORE PRINCIPLE RULE.txt`.
+
+The cognitive core is implemented through Arcon's own software mechanisms. It
+does not use a traditional pretrained LLM as its cognitive core. TypeScript
+owns the cognitive runtime and persistent cognitive state; Python perception
+is optional and experimental. External AI systems must not replace Arcon's
+independent cognition.
+
+## What is NOT implemented
+
+- Concept formation or hierarchical compositional representations.
+- Variable-order or calibrated-uncertainty prediction.
+- Concept drift detection.
+- Intrinsic motivation.
+- Semantic understanding or speech recognition.
+- A real microphone backend; audio input is synthetic only.
+
+These are future research directions, documented in RESEARCH.md, and are not
+presented as implemented functionality.

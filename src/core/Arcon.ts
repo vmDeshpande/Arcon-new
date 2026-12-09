@@ -25,8 +25,8 @@ export class Arcon {
 
   private running = false;
 
-  constructor(options?: { audioPipeline?: any; pythonEnabled?: boolean; repoRoot?: string }) {
-    this.patternStore = new PatternStore("data/arcon.db");
+  constructor(options?: { audioPipeline?: any; pythonEnabled?: boolean; repoRoot?: string; databasePath?: string }) {
+    this.patternStore = new PatternStore(options?.databasePath ?? "data/arcon.db");
 
     this.learning = new LearningEngine({ store: this.patternStore });
 

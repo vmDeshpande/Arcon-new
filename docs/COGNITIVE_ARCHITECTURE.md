@@ -290,6 +290,138 @@ Relationship with other memory systems:
 - **PatternStore** = online cognitive state. Consolidation reads PatternStore
   for pattern metadata but computes its own aggregates from EpisodicMemory.
 
+## 12. Goals and Intrinsic Motivation (`src/cognition/motivation/`, `src/cognition/goals/`)
+
+Goals and Intrinsic Motivation is Arcon's system for identifying interesting,
+novel, or uncertain aspects of its experience and generating internal goals to
+investigate them. No LLM, embeddings, or external AI is used — motivation
+signals are computed from Arcon's own cognitive state.
+
+### 12.1 Motivation System (`src/cognition/motivation/MotivationSystem.ts`)
+
+The MotivationSystem computes five scalar signals (0–1) from the current
+cognitive state:
+
+1. **Novelty** — how unfamiliar the current pattern is. 1.0 for brand-new
+   patterns; decreases with familiarity and encounter count.
+2. **Prediction Uncertainty** — how uncertain the prediction system is. High
+   when no prediction is available or prediction probability is low.
+3. **Prediction Error** — magnitude of the most recent prediction error
+   (1 − probability of actual outcome).
+4. **Knowledge Gap** — how much semantic knowledge is missing for the current
+   pattern. High when few or no supported relationships exist.
+5. **Exploration Opportunity** — whether the current pattern/concept is in a
+   "sweet spot" for exploration (moderate encounters, emerging concept,
+   unresolved relationships).
+
+A weighted sum of these signals produces a priority score. Weights are
+configurable (defaults: novelty 0.25, uncertainty 0.25, prediction error 0.20,
+knowledge gap 0.15, exploration 0.15). The system maintains a rolling history
+of motivation snapshots.
+
+### 12.2 Curiosity System (`src/cognition/motivation/CuriositySystem.ts`)
+
+The CuriositySystem evaluates motivation signals and proposes investigation
+goals when priority exceeds a threshold (default 0.3). It proposes five goal
+types:
+
+- **investigate_pattern** — for novel patterns with high novelty/exploration
+  signals.
+- **explore_concept** — for concepts with knowledge gaps or disputed
+  relationships.
+- **resolve_uncertainty** — for contexts where prediction uncertainty is high.
+- **investigate_prediction_failure** — when a specific prediction error is
+  large.
+- **gather_evidence** — for patterns with low-confidence semantic knowledge.
+
+Proposals include a target (pattern, concept, or relationship), supporting
+evidence (episode IDs, signal values, rationale), and a priority score.
+Deduplication prevents repeated proposals for the same target within a time
+window (default 1 hour). Maximum active proposals are capped (default 10).
+
+**Persistent deduplication (D1/D2):** `CuriositySystem.isGoalAlreadyPursued()`
+consults `GoalSystem.getGoalsByTarget()` as the persistent source of truth. A
+proposal is suppressed when any non-terminal (proposed/active/paused) goal
+already exists for the same target, regardless of goal type. Only terminal
+(completed/abandoned) goals remain; they block re-proposal unless the current
+motivation priority is strictly higher than the prior terminal goal's priority
+(genuinely new evidence can reconsider a completed goal).
+
+### 12.3 Goal System (`src/cognition/goals/GoalSystem.ts`)
+
+The GoalSystem manages the full lifecycle of goals:
+
+- **Statuses**: `proposed` → `active` → (`paused` ↔ `active`) → `completed`
+  | `abandoned`. Same-status transitions (e.g. `active` → `active`) are permitted.
+- Goals are created from CuriositySystem proposals or user-defined.
+- **Persistence**: goals are stored in the shared `data/arcon.db` SQLite database
+  in a `goals` table with full state (status, priority, progress, completion
+  criteria, evidence episode IDs, motivation snapshot, `evidenceKnowledgeIds`,
+  `createdFromEpisodeId`). Schema migrations add missing columns on load.
+- **Capacity**: maximum goals (default 100) enforced by removing oldest
+  completed/abandoned goals first (**D7 — atomic**: database deletions run in
+  a SQL transaction first; if the transaction fails, an error is thrown before
+  any in-memory deletion, so memory and DB stay consistent).
+- Active goals are also added to Working Memory as `type: "goal"` entries for
+  cognitive access (**D5**: `syncGoalToWorkingMemory()` is invoked on
+  `onGoalUpdated`; on restart, active and paused goals are reconstructed into
+  Working Memory from the database).
+- **D3**: `Goal.evidenceKnowledgeIds[]` tracks stable knowledge IDs per goal;
+  `GoalEvaluator.evaluateEvidenceCount()` skips knowledge IDs already recorded,
+  making `evidence_count` idempotent across repeated evaluations of the same
+  evidence.
+- **D4**: `Goal.createdFromEpisodeId` is persisted; `GoalEvaluator` skips the
+  creation episode when evaluating progress, so a goal cannot complete from the
+  same observation that created it.
+
+### 12.4 Goal Evaluator (`src/cognition/goals/GoalEvaluator.ts`)
+
+The GoalEvaluator evaluates goal progress whenever a new episode is recorded.
+It supports multiple completion criteria:
+
+- **evidence_count** — number of supporting semantic knowledge entries (**D3
+  idempotent**: skips knowledge IDs already in `evidenceKnowledgeIds`).
+- **observation_count** — number of observations of the target pattern (**D4**:
+  skips the goal's `createdFromEpisodeId`).
+- **prediction_accuracy** — whether prediction probability meets a threshold.
+- **confidence_threshold** — whether semantic knowledge confidence meets a
+  threshold.
+- **custom** — generic counter.
+
+Progress is updated in GoalSystem, and `GOAL_COMPLETED` events are published on
+the EventBus when a goal reaches completion.
+
+**Failure isolation (D6):** In `Arcon`'s EventBus `OBSERVATION_RECEIVED`
+handler, each M13 pipeline stage runs inside an independent `try/catch`. A
+failure in one stage is caught and logged; it does not prevent later stages
+from executing, and it cannot crash the observation pipeline.
+
+### 12.5 Integration
+
+- `Arcon` constructs `MotivationSystem`, `CuriositySystem`, `GoalSystem`, and
+  `GoalEvaluator` on startup.
+- On every `observe()`, after the existing cognitive pipeline:
+  1. MotivationSystem evaluates signals from the new episode.
+  2. CuriositySystem generates proposals from those signals (D1/D2 persistent
+     dedup applied).
+  3. Proposals are turned into active Goals and added to Working Memory (D5
+     sync).
+  4. GoalEvaluator evaluates all active goals against the new episode (D3/D4
+     applied).
+  5. Progress is updated; completed goals emit `GOAL_COMPLETED` events.
+- Each pipeline stage runs in an independent `try/catch` (D6).
+- New EventBus event types: `GOAL_CREATED`, `GOAL_COMPLETED`.
+- All modules use the existing `data/arcon.db` SQLite file; no new database
+  files.
+
+### Cognitive loop (extended)
+
+```
+Observation → Working Memory → Attention → ConceptFormation → Association →
+Prediction → Learning → PatternStore → EpisodicMemory → SemanticMemory →
+MemoryConsolidation → Motivation → Curiosity → GoalSystem → GoalEvaluator
+```
+
 ## Distinctions
 
 - **Pattern recognition** (Attention): matching an observation to a known
@@ -331,7 +463,6 @@ independent cognition.
 - Hierarchical composition (multiple levels beyond flat pattern→concept grouping).
 - Concept split/merge, migration between concepts, or drift detection.
 - Variable-order or calibrated-uncertainty prediction.
-- Intrinsic motivation.
 - Semantic understanding or speech recognition.
 - A real microphone backend; audio input is synthetic only.
 - Automatic background scheduling of memory consolidation.

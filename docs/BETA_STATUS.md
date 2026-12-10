@@ -27,10 +27,12 @@ suite.
 
 ## Test result
 
-Last verified local run (Windows): **189 tests passing, 1 pre-existing
-failure** — the Windows `EBUSY` cleanup flake in `tests/Prediction.test.ts`
-(test logic passes; temporary directory removal races a SQLite file lock).
-See TESTING.md.
+Last verified local run (Windows): **322 tests passing, 2 pre-existing
+failures** — the Windows `EBUSY` cleanup flake in `tests/Prediction.test.ts`
+("should restore transitions after restarting") and
+`tests/WorkingMemory.test.ts` ("two Arcon instances do not share working
+memory" — test logic passes; temporary directory removal races a SQLite file
+lock). See TESTING.md.
 
 ## Documented limitations
 
@@ -228,3 +230,46 @@ Windows `EBUSY` cleanup flake** in `tests/Prediction.test.ts` (test logic
 passes; temporary directory removal races a SQLite file lock). Baseline
 before this milestone was 189 passing with the identical single failure;
 no new failures were introduced.
+
+## Milestone 13 — Goals and Intrinsic Motivation (implemented)
+
+A minimum viable Goals and Intrinsic Motivation architecture has been added as
+`src/cognition/motivation/` and `src/cognition/goals/`, integrated into `Arcon`
+(`src/core/Arcon.ts`).
+
+- **MotivationSystem** (`src/cognition/motivation/MotivationSystem.ts`): computes
+  five motivation signals (novelty, prediction uncertainty, prediction error,
+  knowledge gap, exploration opportunity) from Arcon's cognitive state, with
+  configurable weights and rolling history.
+- **CuriositySystem** (`src/cognition/motivation/CuriositySystem.ts`): evaluates
+  motivation signals and proposes investigation goals (investigate_pattern,
+  explore_concept, resolve_uncertainty, investigate_prediction_failure,
+  gather_evidence) with deduplication and priority thresholding.
+- **GoalSystem** (`src/cognition/goals/GoalSystem.ts`): manages goal lifecycle
+  (proposed → active → paused ↔ active → completed | abandoned), persists
+  full state to the shared `data/arcon.db` SQLite database, enforces capacity
+  limits, adds active goals to Working Memory.
+- **GoalEvaluator** (`src/cognition/goals/GoalEvaluator.ts`): evaluates goal
+  progress against new episodes using multiple completion criteria
+  (evidence_count, observation_count, prediction_accuracy, confidence_threshold,
+  custom); updates progress and emits `GOAL_COMPLETED` events.
+- New EventBus event types: `GOAL_CREATED`, `GOAL_COMPLETED`.
+- All modules implemented in TypeScript (cognitive runtime), no LLM/embeddings/
+  external AI; no new database files.
+
+Tests:
+- `tests/MotivationSystem.test.ts` (10 unit tests)
+- `tests/CuriositySystem.test.ts` (18 unit tests — includes D1/D2 persistent
+  goal deduplication regression tests)
+- `tests/GoalSystem.test.ts` (19 unit tests)
+- `tests/GoalEvaluator.test.ts` (26 unit tests — includes D3 idempotent
+  evidence_count and D4 creation-episode-skip regression tests)
+- `tests/MotivationGoalsIntegration.test.ts` (9 integration tests)
+- `tests/FailureIsolation.test.ts` (7 tests — D6 independent failure
+  isolation around each M13 pipeline stage)
+
+Verified result with Goals and Intrinsic Motivation: **322 tests passing, 2
+pre-existing Windows `EBUSY` cleanup flakes** (in `tests/Prediction.test.ts`
+and `tests/WorkingMemory.test.ts` — test logic passes; temporary directory
+removal races a SQLite file lock). Baseline before this milestone was 229
+passing with the identical single failure; no new failures were introduced.

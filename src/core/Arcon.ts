@@ -12,10 +12,21 @@ import { EpisodicMemory } from "../memory/EpisodicMemory.js";
 import { SemanticMemory } from "../memory/SemanticMemory.js";
 import { ConceptFormation } from "../cognition/concept-formation/ConceptFormation.js";
 import { MemoryConsolidation, createConsolidationEngine, type ConsolidationResult } from "../memory/MemoryConsolidation.js";
+import { MotivationSystem } from "../cognition/motivation/MotivationSystem.js";
+import { CuriositySystem } from "../cognition/motivation/CuriositySystem.js";
+import { GoalSystem } from "../cognition/goals/GoalSystem.js";
+import { GoalEvaluator } from "../cognition/goals/GoalEvaluator.js";
 
 import type { Observation } from "./types.js";
 import type { Episode } from "../memory/EpisodicMemory.js";
 import type { StoredPattern } from "../memory/PatternStore.js";
+import type { SemanticKnowledge } from "../memory/SemanticMemory.js";
+import type { Concept } from "../cognition/concept-formation/ConceptFormation.js";
+import type { PredictionResult } from "../cognition/prediction/PredictionSystem.js";
+import type { LearningObservation } from "../cognition/learning/LearningEngine.js";
+import type { MotivationSignals, MotivationSnapshot } from "../cognition/motivation/MotivationSystem.js";
+import type { CuriosityProposal } from "../cognition/motivation/CuriositySystem.js";
+import type { Goal, GoalStatus } from "../cognition/goals/GoalSystem.js";
 
 export class Arcon {
   readonly events = new EventBus();
@@ -33,7 +44,14 @@ export class Arcon {
   readonly conceptFormation: ConceptFormation;
   readonly memoryConsolidation: MemoryConsolidation;
   private readonly consolidationEngine: ReturnType<typeof createConsolidationEngine>;
+
+  readonly motivation: MotivationSystem;
+  readonly curiosity: CuriositySystem;
+  readonly goals: GoalSystem;
+  readonly goalEvaluator: GoalEvaluator;
+
   private pendingWorkspaceEntryId: string | null = null;
+  private readonly goalWmEntries = new Map<string, string>();
   private workerSupervisor?: WorkerSupervisor;
   private pythonEnabled: boolean;
 
@@ -84,10 +102,49 @@ export class Arcon {
 
     this.consolidationEngine = createConsolidationEngine(this.memoryConsolidation);
 
+    this.motivation = new MotivationSystem({
+      patternStore: this.patternStore,
+      episodicMemory: this.episodicMemory,
+      semanticMemory: this.semanticMemory,
+      predictionSystem: this.prediction,
+      conceptFormation: this.conceptFormation,
+    });
+
+    this.curiosity = new CuriositySystem({
+      motivationSystem: this.motivation,
+      patternStore: this.patternStore,
+      episodicMemory: this.episodicMemory,
+      semanticMemory: this.semanticMemory,
+      predictionSystem: this.prediction,
+      conceptFormation: this.conceptFormation,
+      databasePath: options?.databasePath ?? "data/arcon.db",
+      goalSystem: this.goals,
+    });
+
+    this.goals = new GoalSystem({
+      databasePath: options?.databasePath ?? "data/arcon.db",
+      onGoalUpdated: (goal) => this.syncGoalToWorkingMemory(goal),
+    });
+
+    this.goalEvaluator = new GoalEvaluator();
+
     this.reconstructConcepts();
 
+    // Restore Working Memory representations for persisted active/paused goals
+    // after a restart, so Working Memory stays consistent with GoalSystem state.
+    for (const goal of this.goals.getActiveGoals()) {
+      try {
+        this.syncGoalToWorkingMemory(goal);
+      } catch (error) {
+        console.error(
+          `Working Memory goal restoration failed for goal ${goal.id}:`,
+          error,
+        );
+      }
+    }
+
     this.events.subscribe<Observation>("OBSERVATION_RECEIVED", (event) => {
-      const observation = event.payload;
+    const observation = event.payload;
       const result = this.attention.process(observation);
       try {
         const pattern = this.patternStore.getPattern(result.patternId);
@@ -177,6 +234,160 @@ export class Arcon {
         timestamp: Date.now(),
         payload: result,
       });
+
+      // Evaluate curiosity and propose new goals. Each M13 stage runs behind
+      // its own failure boundary so an exception in one stage cannot interrupt
+      // the observation pipeline or prevent core cognitive events from
+      // publishing.
+      const pattern = this.patternStore.getPattern(episode.patternId ?? "") ?? null;
+      const concept = pattern ? this.conceptFormation.getConceptForPattern(pattern.id) : null;
+      const semanticKnowledge = this.semanticMemory.getAll();
+      const learningObs = {
+        actualPatternId: result.patternId,
+        previousPatternId: prediction.previousPatternId,
+        previousPatternId2: prediction.previousPatternId2,
+        predictionError: prediction.predictionError,
+        isNewPattern: result.isNewPattern,
+        timestamp: observation.timestamp,
+      };
+
+      // 1. MotivationSystem evaluation (isolated)
+      let motivationSignals: MotivationSignals | null = null;
+      try {
+        motivationSignals = this.motivation.evaluate(
+          episode,
+          pattern,
+          concept,
+          semanticKnowledge,
+          prediction,
+          learningObs,
+        );
+      } catch (error) {
+        console.error(
+          `MotivationSystem evaluation failed for observation ${observation.id}:`,
+          error,
+        );
+      }
+
+      // 2. CuriositySystem proposal generation (isolated)
+      let proposals: CuriosityProposal[] = [];
+      if (motivationSignals) {
+        try {
+          proposals = this.curiosity.evaluateAndPropose(
+            episode,
+            pattern,
+            concept,
+            semanticKnowledge,
+            motivationSignals,
+            {
+              signals: motivationSignals,
+              patternId: episode.patternId ?? null,
+              conceptId: concept?.id ?? null,
+              sourceEpisodeId: episode.id,
+            },
+          );
+        } catch (error) {
+          console.error(
+            `CuriositySystem proposal generation failed for observation ${observation.id}:`,
+            error,
+          );
+        }
+      }
+
+      // 3. GoalSystem goal creation (isolated per goal)
+      // 4. Working Memory goal synchronization (isolated per goal)
+      for (const proposal of proposals) {
+        try {
+          const goal = this.goals.createFromProposal(proposal);
+          this.events.publish({
+            id: randomUUID(),
+            type: "GOAL_CREATED",
+            timestamp: Date.now(),
+            payload: goal,
+          });
+          try {
+            this.syncGoalToWorkingMemory(goal);
+          } catch (wmError) {
+            console.error(
+              `Working Memory goal synchronization failed for goal ${goal.id}:`,
+              wmError,
+            );
+          }
+        } catch (error) {
+          console.error(
+            `GoalSystem goal creation failed for proposal ${proposal.id}:`,
+            error,
+          );
+        }
+      }
+
+      // 5. GoalEvaluator evaluation (isolated per goal)
+      // 6. Goal progress persistence (isolated per goal)
+      try {
+        const activeGoals = this.goals.getActiveGoals();
+        const concepts = this.conceptFormation.getAllConcepts();
+        const learningObservation = {
+          actualPatternId: result.patternId,
+          previousPatternId: prediction.previousPatternId,
+          previousPatternId2: prediction.previousPatternId2,
+          predictionError: prediction.predictionError,
+          isNewPattern: result.isNewPattern,
+          timestamp: observation.timestamp,
+        };
+        for (const goal of activeGoals) {
+          try {
+            const evalResult = this.goalEvaluator.evaluate(
+              goal,
+              episode,
+              prediction,
+              learningObservation,
+              semanticKnowledge,
+              concepts,
+            );
+            if (evalResult.updated) {
+              try {
+                const updated = this.goals.updateProgress(
+                  goal.id,
+                  evalResult.newProgress,
+                  episode.id,
+                  evalResult.knowledgeAdded,
+                );
+                if (updated) {
+                  this.syncGoalToWorkingMemory(updated);
+                }
+                if (evalResult.completed) {
+                  this.goals.completeGoal(goal.id, episode.id);
+                  const completed = this.goals.get(goal.id);
+                  if (completed) {
+                    this.syncGoalToWorkingMemory(completed);
+                  }
+                  this.events.publish({
+                    id: randomUUID(),
+                    type: "GOAL_COMPLETED",
+                    timestamp: Date.now(),
+                    payload: { goalId: goal.id, episodeId: episode.id },
+                  });
+                }
+              } catch (progressError) {
+                console.error(
+                  `Goal progress persistence failed for goal ${goal.id}:`,
+                  progressError,
+                );
+              }
+            }
+          } catch (evalError) {
+            console.error(
+              `GoalEvaluator evaluation failed for goal ${goal.id} (episode ${episode.id}):`,
+              evalError,
+            );
+          }
+        }
+      } catch (error) {
+        console.error(
+          `Goal progress evaluation failed for observation ${observation.id}:`,
+          error,
+        );
+      }
     });
   }
 
@@ -228,6 +439,48 @@ export class Arcon {
         patternId,
       },
     });
+  }
+
+  private syncGoalToWorkingMemory(goal: Goal): void {
+    try {
+      const entryId = this.goalWmEntries.get(goal.id);
+      const content = {
+        goalId: goal.id,
+        type: goal.type,
+        status: goal.status,
+        progress: goal.progress,
+        priority: goal.priority,
+        description: goal.description,
+        target: goal.target,
+      };
+
+      if (entryId) {
+        const existing = this.workingMemory.get(entryId);
+        if (existing) {
+          this.workingMemory.update(entryId, {
+            content,
+            metadata: { ...existing.metadata, syncedAt: Date.now() },
+          });
+          return;
+        }
+      }
+
+      const entry = this.workingMemory.add({
+        type: "goal",
+        content,
+        source: "Arcon",
+        patternIds: [...(goal.target.relatedPatternIds ?? [])],
+        metadata: { source: "Arcon", syncedAt: Date.now() },
+      });
+      this.goalWmEntries.set(goal.id, entry.id);
+    } catch (error) {
+      // Working Memory is ephemeral and optional for goal persistence: a
+      // synchronization failure must not break goal creation or progress.
+      console.error(
+        `Working Memory goal synchronization failed for goal ${goal.id}:`,
+        error,
+      );
+    }
   }
 
   start(): void {
@@ -306,6 +559,9 @@ export class Arcon {
       () => this.semanticMemory?.close(),
       () => this.conceptFormation.close(),
       () => this.memoryConsolidation.close(),
+      () => this.motivation?.close?.(),
+      () => this.curiosity?.close?.(),
+      () => this.goals?.close?.(),
     ]) {
       try {
         close();

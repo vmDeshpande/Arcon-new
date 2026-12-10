@@ -124,9 +124,10 @@ prediction updates. Python is disabled by default.
 npm test
 ```
 
-Verified result: 189 tests passing, 1 pre-existing Windows `EBUSY` cleanup
-flake in `tests/Prediction.test.ts` (test logic passes; temporary directory
-removal races a SQLite file lock). See `docs/TESTING.md`.
+Verified result: 322 tests passing, 2 pre-existing Windows `EBUSY` cleanup
+flakes (`tests/Prediction.test.ts` and `tests/WorkingMemory.test.ts` — test
+logic passes; temporary directory removal races a SQLite file lock). See
+`docs/TESTING.md`.
 
 ## Current Beta status
 

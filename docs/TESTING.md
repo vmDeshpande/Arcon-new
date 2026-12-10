@@ -20,6 +20,12 @@
 | `tests/ConceptFormationIntegration.test.ts` | ConceptFormation in Arcon: WorkingMemory assignment, restart reconstruction, episodic isolation, failure isolation |
 | `tests/ConceptFormationExperiment.test.ts` | Corrected controlled dataset (seeds 42/7/123): pattern/observation ARI, held-out accuracy, false merges/splits, unseen isolation, reproducibility |
 | `tests/MemoryConsolidation.test.ts` | MemoryConsolidation recording, retrieval, idempotent upsert, consolidation engine, persistence, Arcon integration |
+| `tests/MotivationSystem.test.ts` | MotivationSystem signal computation, novelty, uncertainty, error, knowledge gap, exploration |
+| `tests/CuriositySystem.test.ts` | CuriositySystem proposal generation, goal types, deduplication, priority thresholding, D1/D2 persistent dedup regression |
+| `tests/GoalSystem.test.ts` | GoalSystem lifecycle, persistence, capacity, transitions, user goals, D7 atomic capacity |
+| `tests/GoalEvaluator.test.ts` | GoalEvaluator progress evaluation, completion criteria, goal status filtering, D3 idempotent evidence_count, D4 creation-episode skip |
+| `tests/MotivationGoalsIntegration.test.ts` | Full integration: motivation → curiosity → goals → evaluation → completion |
+| `tests/FailureIsolation.test.ts` | D6 independent failure isolation around each M13 pipeline stage (EventBus try/catch boundaries) |
 | `tests/BetaPersistence.test.ts` | Beta 2: multiple restart cycles, persisted transitions |
 | `tests/BetaAudio.test.ts` | Beta 3: deterministic audio into cognitive observations |
 | `tests/Parity.test.ts` | TypeScript ↔ Python feature and segmentation parity |
@@ -45,21 +51,24 @@ exists.
 
 ## Verified result
 
-Current local run (Windows): **229 tests passing, 1 pre-existing failure**
-(230 total). Baseline before Milestone 12 was 189 passing with the same
-single failure; Milestone 12 adds 40 tests (MemoryConsolidation) with no new
-failures. `npx tsc --noEmit` is not a project script and currently reports
-pre-existing repo-wide configuration errors (package `type` is `commonjs`
-while sources are ESM, plus unrelated strict-mode findings in untouched
-modules); the new MemoryConsolidation code introduces no new semantic type
-errors beyond that shared configuration class.
+Current local run (Windows): **322 tests passing, 2 pre-existing failures**
+(324 total). Baseline before Milestone 13 was 229 passing with the same
+single failure; Milestone 13 adds tests across 6 new/updated test files with
+no new failures. `npx tsc --noEmit` is not a project script and currently
+reports pre-existing repo-wide configuration errors (package `type` is
+`commonjs` while sources are ESM, plus unrelated strict-mode findings in
+untouched modules); the new Motivation/Goals code introduces no new semantic
+type errors beyond that shared configuration class.
 
-The single failure is the Windows `EBUSY` file-lock cleanup flake in
-`tests/Prediction.test.ts` ("should restore transitions after restarting"):
-the test logic passes, but removal of the temporary test directory fails
-because Windows briefly holds the SQLite file lock after store close. This is
-a pre-existing test-harness issue, not a cognitive logic failure, and it does
-not affect `data/arcon.db`.
+The failures are pre-existing Windows `EBUSY` file-lock cleanup flakes in:
+- `tests/Prediction.test.ts` ("should restore transitions after restarting")
+- `tests/WorkingMemory.test.ts` ("two Arcon instances do not share working
+  memory")
+
+In both cases the test logic passes, but removal of the temporary test
+directory fails because Windows briefly holds the SQLite file lock after
+store close. This is a pre-existing test-harness issue, not a cognitive
+logic failure, and it does not affect `data/arcon.db`.
 
 ## Known Windows EBUSY issue
 

@@ -11,8 +11,11 @@ import { WorkingMemory } from "../memory/WorkingMemory.js";
 import { EpisodicMemory } from "../memory/EpisodicMemory.js";
 import { SemanticMemory } from "../memory/SemanticMemory.js";
 import { ConceptFormation } from "../cognition/concept-formation/ConceptFormation.js";
+import { MemoryConsolidation, createConsolidationEngine, type ConsolidationResult } from "../memory/MemoryConsolidation.js";
 
 import type { Observation } from "./types.js";
+import type { Episode } from "../memory/EpisodicMemory.js";
+import type { StoredPattern } from "../memory/PatternStore.js";
 
 export class Arcon {
   readonly events = new EventBus();
@@ -28,6 +31,8 @@ export class Arcon {
   readonly episodicMemory: EpisodicMemory;
   readonly semanticMemory: SemanticMemory;
   readonly conceptFormation: ConceptFormation;
+  readonly memoryConsolidation: MemoryConsolidation;
+  private readonly consolidationEngine: ReturnType<typeof createConsolidationEngine>;
   private pendingWorkspaceEntryId: string | null = null;
   private workerSupervisor?: WorkerSupervisor;
   private pythonEnabled: boolean;
@@ -72,6 +77,12 @@ export class Arcon {
           ? { similarityThreshold: options.conceptSimilarityThreshold }
           : {},
       );
+
+    this.memoryConsolidation =
+      options?.memoryConsolidation ??
+      new MemoryConsolidation({ databasePath: options?.databasePath ?? "data/arcon.db" });
+
+    this.consolidationEngine = createConsolidationEngine(this.memoryConsolidation);
 
     this.reconstructConcepts();
 
@@ -294,6 +305,7 @@ export class Arcon {
       () => this.episodicMemory.close(),
       () => this.semanticMemory?.close(),
       () => this.conceptFormation.close(),
+      () => this.memoryConsolidation.close(),
     ]) {
       try {
         close();
@@ -308,5 +320,28 @@ export class Arcon {
     }
 
     console.log("Arcon stopped.");
+  }
+
+  consolidateMemories(options?: { limit?: number; sinceTimestamp?: number }): ConsolidationResult {
+    if (!this.running) {
+      throw new Error("Arcon is not running.");
+    }
+
+    const limit = options?.limit ?? this.memoryConsolidation.getBatchSize();
+    const sinceTimestamp = options?.sinceTimestamp ?? 0;
+
+    const episodes = this.episodicMemory.getByTimestampRange(sinceTimestamp, Date.now(), { limit });
+
+    const patternMap = new Map<string, StoredPattern>();
+    for (const episode of episodes) {
+      if (episode.patternId && !patternMap.has(episode.patternId)) {
+        const pattern = this.patternStore.getPattern(episode.patternId);
+        if (pattern) {
+          patternMap.set(episode.patternId, pattern);
+        }
+      }
+    }
+
+    return this.consolidationEngine.consolidate(episodes, patternMap);
   }
 }

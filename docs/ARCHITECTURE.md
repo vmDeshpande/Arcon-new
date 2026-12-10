@@ -85,11 +85,19 @@ Tables (EpisodicMemory, same `data/arcon.db` file):
   attention (JSON), prediction (JSON), learning (JSON), source, metadata
   (JSON), created_at
 
-Tables (SemanticMemory, same `data/arcon.db` file):
+  Tables (SemanticMemory, same `data/arcon.db` file):
 
 - `semantic_knowledge` — id, subject, predicate, object, created_at,
   updated_at, supporting_episode_ids (JSON), contradicting_episode_ids (JSON),
   evidence_count, confidence, source, status
+
+Tables (MemoryConsolidation, same `data/arcon.db` file):
+
+- `consolidated_memories` — id, type, pattern_id, subject_pattern_id, predicate,
+  object_pattern_id, episode_count, first_observed_at, last_observed_at,
+  avg_familiarity, avg_attention, avg_prediction_error, successor_pattern_id,
+  successor_count, source_episode_ids (JSON), time_range_start, time_range_end,
+  consolidated_at, evidence_count
 
 Schema is created with `CREATE TABLE IF NOT EXISTS` and is not migrated at
 runtime.
@@ -542,4 +550,104 @@ drift detection, multiple prototypes per concept, or migration (see above);
 single configurable global threshold; order-sensitive incremental
 assignment; session-local concept identity. Deferred improvements are listed
 in `docs/RESEARCH.md` and `docs/BETA_STATUS.md`.
+
+### Memory Consolidation (`src/memory/MemoryConsolidation.ts`)
+
+Memory Consolidation is Arcon's system for periodically reviewing accumulated
+experiences and producing persistent, evidence-backed statistical summaries.
+Unlike Episodic Memory (raw experience history) and Semantic Memory (candidate
+relationships), Memory Consolidation derives aggregate statistics from
+episodes and stores them as consolidated records with full provenance.
+
+Consolidated memory record:
+
+- `id` — unique consolidated record identifier.
+- `type` — consolidation type: `pattern_statistics`, `pattern_sequence`,
+  `pattern_association`, or `prediction_outcome`.
+- `patternId` — for pattern-centric consolidations (statistics, prediction
+  outcomes).
+- `subjectPatternId`, `predicate`, `objectPatternId` — for relationship
+  consolidations (sequences, associations).
+- `episodeCount` — number of episodes contributing to this consolidation.
+- `firstObservedAt`, `lastObservedAt` — temporal bounds of contributing episodes.
+- `avgFamiliarity`, `avgAttention`, `avgPredictionError` — aggregate cognitive
+  metrics (null when evidence is missing).
+- `successorPatternId`, `successorCount` — for sequence consolidations.
+- `sourceEpisodeIds` — array of episode IDs providing the evidence (provenance).
+- `timeRangeStart`, `timeRangeEnd` — time range covered by the evidence.
+- `consolidatedAt` — when this consolidation was performed.
+- `evidenceCount` — number of distinct episodes supporting this record.
+
+Consolidation types:
+
+1. **pattern_statistics** — per-pattern aggregates: encounter count, first/last
+   observation timestamps, average familiarity, attention, and prediction error.
+2. **pattern_sequence** — observed `followed_by` relationships between patterns
+   with frequency and supporting episodes.
+3. **pattern_association** — co-occurrence statistics (deferred).
+4. **prediction_outcome** — prediction performance per pattern (deferred).
+
+Language decision (documented): Memory Consolidation is implemented in
+TypeScript as part of the cognitive runtime. It uses only standard
+statistical operations (mean, weighted average, counting) on Arcon's own
+recorded experiences. No LLM, embeddings, or external knowledge is used.
+Python never owns or accesses it.
+
+Capacity and lifecycle:
+
+- Consolidated records are append-only and revisable; they are updated when
+  new evidence arrives but never deleted in this milestone.
+- Consolidation is explicitly triggered via `arcon.consolidateMemories()`;
+  it does not run automatically on every observation.
+- The operation processes a bounded batch of episodes (default 100) and can
+  resume from a timestamp.
+- Repeated consolidation on unchanged data is idempotent: no duplicate
+  records are created, and statistics are merged incrementally.
+- Original episodic records are never modified or deleted.
+- All reads return deep-cloned snapshots; callers cannot mutate stored data.
+
+Integration:
+
+- `Arcon` constructs a `MemoryConsolidation` (or accepts one via constructor
+  option `memoryConsolidation`) and exposes it as `arcon.memoryConsolidation`.
+- `arcon.consolidateMemories(options?)` triggers consolidation on episodes
+  within a time range (default: all episodes since last consolidation).
+- The consolidation engine reads episodes from EpisodicMemory and patterns
+  from PatternStore, computes aggregates, and upserts consolidated records.
+- Consolidation runs in the foreground but does not block the observation
+  pipeline; it is invoked explicitly by the caller.
+- Failures are captured in the result and never crash Arcon or corrupt
+  existing memories.
+- `Arcon.stop()` closes the MemoryConsolidation connection.
+
+Relationship with Episodic Memory:
+
+- Episodic Memory = raw experience history (one episode per observation).
+- Memory Consolidation = statistical summaries derived from episodes.
+- Consolidated records reference episode IDs but never duplicate episode content.
+- Episodic records remain the ground truth; consolidation is a derived view.
+
+Relationship with Semantic Memory:
+
+- Semantic Memory = candidate relationships (subject/predicate/object) with
+  supporting/contradicting evidence and confidence.
+- Memory Consolidation = aggregate statistics (counts, averages, frequencies)
+  without confidence or status semantics.
+- They are complementary: Semantic Memory tracks *relationships*;
+  Consolidation tracks *statistics*.
+
+Relationship with PatternStore:
+
+- PatternStore = online cognitive state (patterns, transitions, associations).
+- Memory Consolidation = offline statistical review of historical experience.
+- Consolidation reads PatternStore for pattern metadata but computes its own
+  aggregates from EpisodicMemory.
+
+Evidence and provenance:
+
+- Every consolidated record preserves the `sourceEpisodeIds` array, enabling
+  full traceability from a consolidated statistic back to the raw episodes.
+- No semantic meaning is inferred from pattern IDs; they remain opaque
+  identifiers. Consolidation reports *what was observed how often*, not *what
+  it means*.
 

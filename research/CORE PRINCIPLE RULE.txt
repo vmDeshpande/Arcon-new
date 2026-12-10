@@ -1,1 +1,196 @@
-Arcon must remain cognitively independent. External AI systems may teach, explain, correct and provide information, but they must not replace Arcon's own perception, memory, learning, reasoning or internal cognitive model.
+# Our Non-Negotiable Rules for the Language Model
+
+## 1. Arcon Must Build Its Own Language Model From Scratch
+
+Arcon must develop and train its own language model, beginning with a Small Language Model (SLM) and progressively scaling its capabilities as its architecture, data, hardware and experience allow.
+
+- All model parameters must originate from random initialization.
+- No pretrained LLM or SLM weights may be downloaded, imported, reused, or incorporated.
+- No pretrained language model may be used as a starting checkpoint, teacher, or source of model weights.
+- The model must learn its language capabilities through its own training process.
+- Its architecture, tokenizer, training procedure, datasets, checkpoints and evaluation results must be documented and reproducible.
+
+**Arcon must grow its own language model. It must never inherit another model's learned intelligence.**
+
+## 2. No External LLMs or LLM APIs
+
+Arcon must never depend on another language model for its training, inference, reasoning or cognitive decisions.
+
+Strictly prohibited:
+
+- External LLM APIs, including hosted language-model services.
+- Downloaded pretrained LLMs or SLMs, whether local or cloud-based.
+- Using another LLM to generate training data, labels, explanations or synthetic conversations for Arcon's model.
+- Using another LLM for knowledge extraction, reasoning, planning, decision-making or response generation on Arcon's behalf.
+- Distilling, fine-tuning, adapting or transferring knowledge from another pretrained language model.
+
+Arcon's language capabilities must emerge from its own model, its own training and its own accumulated experience.
+
+Ordinary software, mathematical algorithms, scientific libraries, ML frameworks, documentation and non-LLM data sources are permitted. They must not secretly introduce pretrained language-model capabilities.
+
+## 3. The Language Model Must Remain Part of Arcon's Cognitive Architecture
+
+The language model is a subsystem of Arcon, not Arcon itself.
+
+It must cooperate with the existing cognitive architecture, including:
+
+- Perception
+- Attention
+- Working Memory and Global Workspace
+- Episodic Memory
+- Semantic Memory
+- Concept Formation
+- Learning and Prediction
+- Future reasoning, motivation and planning systems
+
+The language model must not replace these systems or become the sole authority responsible for understanding the world.
+
+It should progressively develop language capabilities through interaction with the cognitive architecture and its accumulated experiences.
+
+**Arcon's intelligence must not be reduced to generating text.**
+
+## 4. Language Must Be Grounded in Arcon's Own Experiences
+
+The language model must not treat words, sentences or statistical relationships as sufficient evidence of real-world understanding.
+
+It must gradually learn relationships between language and Arcon's own experiences, observations, concepts and knowledge.
+
+For example:
+
+- Hearing a word is an experience, not automatic proof of its meaning.
+- Seeing an object is an observation, not automatic knowledge of its name.
+- Repeatedly observing a word alongside an object may provide evidence of a relationship.
+- Different contexts and experiences should help Arcon distinguish between possible meanings.
+- Contradictory experiences must be allowed to challenge previously learned relationships.
+
+The model should develop language understanding through grounded associations and accumulated evidence rather than receiving a finished semantic understanding.
+
+## 5. The Language Model Must Learn From Cognitive Memories and Improve Itself
+
+The language model must be capable of accessing, interpreting and learning from Arcon's cognitive memories through controlled interfaces.
+
+It must be able to use accumulated experiences, concepts, knowledge and interactions to:
+
+- Improve its understanding of language.
+- Identify gaps in its vocabulary, representations and contextual understanding.
+- Detect situations where its current capabilities are insufficient.
+- Identify useful training opportunities from accumulated experience.
+- Propose and initiate additional training or modifications to its own core language model when necessary.
+
+The language model must be capable of participating in its own development.
+
+Its improvement process should follow a controlled cycle:
+
+**Cognitive Memories → Memory Interpretation → Identify Learning Gaps → Propose Improvement → Candidate Training or Modification → Evaluation → Validation → Acceptance or Rejection**
+
+Model updates must be evidence-based, measurable and reversible.
+
+The model may initiate improvements and train candidate versions, but changes must not silently overwrite the active model. Candidate versions must be tested, evaluated and recoverable through versioning and rollback. Deployment permissions should become more sophisticated as Arcon's self-evaluation and safety mechanisms mature.
+
+Cognitive memories remain the record of Arcon's experiences and knowledge. Model weights represent learned parameters; they are not a replacement for those memories.
+
+## 6. The Model Must Learn Progressively
+
+Arcon's language model must follow a developmental learning approach.
+
+It should not be expected to possess advanced language capabilities immediately.
+
+Development should progress through measurable stages, for example:
+
+1. Basic token and sequence learning.
+2. Recognition of recurring language patterns.
+3. Word and subword relationship learning.
+4. Grounding language in observations and concepts.
+5. Learning contextual relationships.
+6. Developing sentence-level understanding.
+7. Generating meaningful language.
+8. Improving through accumulated experiences and continued training.
+
+Each stage must have measurable objectives and evaluation criteria.
+
+The model should only progress when its current capabilities demonstrate sufficient reliability. Scaling the model must be based on evidence, not parameter count alone.
+
+## 7. Cognitive Memories Must Not Be Replaced by Model Weights
+
+Arcon must maintain a clear distinction between its cognitive memory systems and its language model.
+
+- Episodic Memory records experiences.
+- Semantic Memory stores acquired relationships and knowledge.
+- Working Memory maintains active context.
+- Concept Formation develops higher-level groupings.
+- The language model learns parameters that help it process and generate language.
+
+The language model may access and learn from these memories. Its training may improve how it represents language, but its weights must never become the authoritative record of what Arcon has experienced or learned.
+
+Model training must not silently modify, erase or overwrite cognitive memories.
+
+Likewise, cognitive memories must remain available independently of the current language-model checkpoint.
+
+## 8. Model Training and Self-Modification Must Be Measurable and Reversible
+
+Every meaningful training run or model modification must be documented.
+
+At minimum, maintain:
+
+- Model architecture and parameter count.
+- Initialization method.
+- Tokenizer and vocabulary version.
+- Training dataset and its provenance.
+- Training configuration and hyperparameters.
+- Training duration and hardware requirements.
+- Checkpoints and model versions.
+- Training and validation metrics.
+- Evaluation results before and after modifications.
+- Reasons for accepting or rejecting a candidate model.
+
+A lower training loss does not automatically indicate better language understanding.
+
+Evaluation must include relevant tests for language acquisition, contextual understanding, grounded knowledge, generalization and regression.
+
+The active model must remain recoverable if an update performs worse or introduces undesirable behaviour.
+
+## 9. The Model Must Respect the Independence of Arcon's Cognitive Systems
+
+The language model must not independently fabricate experiences, memories, concepts or knowledge and insert them into Arcon's cognitive systems as established facts.
+
+It must distinguish between:
+
+- What Arcon directly observed.
+- What Arcon learned from repeated experiences.
+- What Arcon inferred.
+- What remains uncertain.
+- What it does not know.
+
+It may propose new interpretations or knowledge, but the appropriate cognitive systems must evaluate and record them according to their own rules.
+
+The language model must cooperate with Arcon's cognitive architecture, not bypass it.
+
+## 10. Development Must Follow Beta First, Sophistication Later
+
+We must not spend unlimited time perfecting the language model before Arcon becomes a functioning integrated system.
+
+The first objective is to build a small, working language model that can participate in Arcon's cognitive architecture.
+
+We should prioritize:
+
+- A working model over an unnecessarily sophisticated model.
+- Complete integration over isolated perfection.
+- Reproducible training over impressive but unverifiable results.
+- Measurable progress over speculative claims.
+- Incremental improvements over premature scaling.
+
+Advanced architectures, larger parameter counts, sophisticated training techniques and extensive self-improvement capabilities can be introduced progressively.
+
+Every implementation stage must contribute toward a functioning Arcon.
+
+---
+
+## Final Principle
+
+**Arcon must develop its own language capabilities, learn from its own experiences, understand its own cognitive memories, and participate in improving its own language model.**
+
+It must never depend on another pretrained language model or external LLM to think, learn, understand or make cognitive decisions on its behalf.
+
+The purpose is not to build another wrapper around an existing AI model.
+
+The purpose is to develop a language-learning system that grows as part of Arcon's independently developing cognitive architecture.

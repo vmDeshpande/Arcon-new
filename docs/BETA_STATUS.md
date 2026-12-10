@@ -184,3 +184,47 @@ Windows `EBUSY` cleanup flake** in `tests/Prediction.test.ts` (test logic
 passes; temporary directory removal races a SQLite file lock). Baseline
 before this milestone was 141 passing with the identical single failure;
 no new failures were introduced.
+
+## Milestone 12 — Memory Consolidation (implemented)
+
+A dedicated Memory Consolidation system has been added as
+`src/memory/MemoryConsolidation.ts`, integrated into `Arcon`
+(`src/core/Arcon.ts`).
+
+- Implemented in TypeScript (cognitive runtime), not Python.
+- Reviews accumulated episodic experiences and produces persistent,
+  evidence-backed statistical summaries.
+- Consolidation types: `pattern_statistics` (per-pattern aggregates:
+  encounter count, first/last timestamps, average familiarity, attention,
+  prediction error) and `pattern_sequence` (observed `followed_by`
+  relationships with frequency and supporting episodes).
+- Explicit trigger via `arcon.consolidateMemories({ limit?, sinceTimestamp? })`
+  — processes a bounded batch of episodes (default 100) from a time range.
+- Idempotent and incremental: repeated execution on unchanged data creates no
+  duplicates; new episodes are merged with existing consolidated records using
+  weighted averages.
+- Full provenance: every consolidated record preserves `sourceEpisodeIds`,
+  enabling traceability from statistics back to raw episodes.
+- No semantic inference: pattern IDs remain opaque identifiers; consolidation
+  reports *what was observed how often*, not *what it means*.
+- Failure isolation: consolidation errors are captured in the result and never
+  crash Arcon or corrupt existing memories.
+- Non-blocking: consolidation runs in the foreground but is explicitly
+  invoked; it does not run on every observation and does not block the
+  observation pipeline.
+- Persisted in a `consolidated_memories` table in `data/arcon.db` (own
+  `better-sqlite3` connection); survives process restarts.
+- Retrieval API: `get(id)`, `getByType(type, limit)`, `getByPatternId(patternId, limit)`,
+  `getAll(limit)` — all bounded by an explicit limit, deterministic ordering,
+  deep-cloned snapshots.
+- `Arcon.stop()` closes the MemoryConsolidation connection.
+
+Tests: `tests/MemoryConsolidation.test.ts` (40 tests covering basic operations,
+idempotent upsert, retrieval, integrity, persistence, consolidation engine
+behavior, and Arcon integration).
+
+Verified result with Memory Consolidation: **229 tests passing, 1 pre-existing
+Windows `EBUSY` cleanup flake** in `tests/Prediction.test.ts` (test logic
+passes; temporary directory removal races a SQLite file lock). Baseline
+before this milestone was 189 passing with the identical single failure;
+no new failures were introduced.

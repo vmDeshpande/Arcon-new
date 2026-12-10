@@ -3,11 +3,12 @@
 The implemented cognitive loop:
 
 ```
-Observation → Working Memory → Attention → ConceptFormation → Association → Prediction → Learning → PatternStore → EpisodicMemory → SemanticMemory
+Observation → Working Memory → Attention → ConceptFormation → Association → Prediction → Learning → PatternStore → EpisodicMemory → SemanticMemory → MemoryConsolidation
 ```
 
 Each step runs on every observation received by the Arcon runtime
-(`src/core/Arcon.ts:65`).
+(`src/core/Arcon.ts:65`), except MemoryConsolidation which is explicitly
+triggered via `arcon.consolidateMemories()`.
 
 ## 1. Observation
 
@@ -211,6 +212,84 @@ isolates boundary/OOD probes. It demonstrates statistical grouping only,
 not semantic understanding. Full numerical details are in
 `docs/ARCHITECTURE.md` ("Concept Formation").
 
+## 11. Memory Consolidation (`src/memory/MemoryConsolidation.ts`)
+
+Memory Consolidation is Arcon's system for periodically reviewing accumulated
+experiences and producing persistent, evidence-backed statistical summaries.
+Unlike the online cognitive pipeline (which processes each observation once),
+consolidation is an explicit, batch-oriented operation that reads historical
+episodes and computes aggregate statistics.
+
+A consolidated memory record captures:
+
+- `id` — unique consolidated record identifier.
+- `type` — consolidation type: `pattern_statistics`, `pattern_sequence`,
+  `pattern_association`, or `prediction_outcome`.
+- `patternId` / `subjectPatternId` / `predicate` / `objectPatternId` — the
+  pattern(s) and relationship this consolidation covers.
+- `episodeCount` — number of episodes contributing to this consolidation.
+- `firstObservedAt`, `lastObservedAt` — temporal bounds of contributing episodes.
+- `avgFamiliarity`, `avgAttention`, `avgPredictionError` — aggregate cognitive
+  metrics (null when evidence is missing).
+- `successorPatternId`, `successorCount` — for sequence consolidations.
+- `sourceEpisodeIds` — array of episode IDs providing the evidence (provenance).
+- `timeRangeStart`, `timeRangeEnd` — time range covered by the evidence.
+- `consolidatedAt` — when this consolidation was performed.
+- `evidenceCount` — number of distinct episodes supporting this record.
+
+Consolidation types implemented in Milestone 12:
+
+1. **pattern_statistics** — per-pattern aggregates: encounter count, first/last
+   observation timestamps, average familiarity, attention, and prediction error.
+2. **pattern_sequence** — observed `followed_by` relationships between patterns
+   with frequency and supporting episodes.
+
+Deferred types: `pattern_association`, `prediction_outcome`.
+
+Consolidation behavior:
+
+- **Explicit trigger**: `arcon.consolidateMemories({ limit?, sinceTimestamp? })`
+  processes a bounded batch of episodes (default 100) from a time range.
+- **Idempotent**: repeated execution on unchanged data creates no duplicates;
+  statistics are merged incrementally using weighted averages.
+- **Incremental**: new episodes are merged with existing consolidated records
+  without reprocessing the full history.
+- **Provenance**: every consolidated record preserves `sourceEpisodeIds`,
+  enabling traceability from statistics back to raw episodes.
+- **No semantic inference**: pattern IDs remain opaque; consolidation reports
+  *what was observed how often*, not *what it means*.
+- **Failure isolation**: consolidation errors are captured in the result and
+  never crash Arcon or corrupt existing memories.
+- **Non-blocking**: consolidation runs in the foreground but is explicitly
+  invoked; it does not run on every observation and does not block the
+  observation pipeline.
+
+Language decision (documented): Memory Consolidation is implemented in
+TypeScript as part of the cognitive runtime. It uses only standard
+statistical operations (mean, weighted average, counting) on Arcon's own
+recorded experiences. No LLM, embeddings, or external knowledge is used.
+Python never owns or accesses it.
+
+Integration:
+
+- `Arcon` constructs a `MemoryConsolidation` (or accepts one via constructor
+  option `memoryConsolidation`) and exposes it as `arcon.memoryConsolidation`.
+- `arcon.consolidateMemories()` reads episodes from EpisodicMemory and
+  patterns from PatternStore, computes aggregates, and upserts consolidated
+  records.
+- `Arcon.stop()` closes the MemoryConsolidation connection.
+
+Relationship with other memory systems:
+
+- **Episodic Memory** = raw experience history (one episode per observation).
+  Consolidation derives statistics from episodes; episodes remain the ground
+  truth and are never modified.
+- **Semantic Memory** = candidate relationships with confidence/status.
+  Consolidation tracks aggregate statistics (counts, averages, frequencies)
+  without confidence semantics. They are complementary.
+- **PatternStore** = online cognitive state. Consolidation reads PatternStore
+  for pattern metadata but computes its own aggregates from EpisodicMemory.
+
 ## Distinctions
 
 - **Pattern recognition** (Attention): matching an observation to a known
@@ -255,6 +334,11 @@ independent cognition.
 - Intrinsic motivation.
 - Semantic understanding or speech recognition.
 - A real microphone backend; audio input is synthetic only.
+- Automatic background scheduling of memory consolidation.
+- Natural-language memory summaries or LLM-based extraction.
+- Advanced hierarchical memory consolidation.
+- Vector embeddings or semantic search for consolidated memories.
+- Automatic deletion or forgetting of episodic memories.
 
 These are future research directions, documented in RESEARCH.md, and are not
 presented as implemented functionality.

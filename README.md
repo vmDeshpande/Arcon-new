@@ -1,313 +1,536 @@
+<div align="center">
+
 # Arcon
 
-Experimental developmental cognitive agent.
+### A developmental cognitive agent with an independent cognitive architecture
 
-Arcon develops internal representations and learns from experience through its
-own perception, memory, learning, prediction and association mechanisms. It is
-not a finished intelligent system, and it does not claim consciousness,
-sentience, general intelligence, human-like understanding, or equivalence to a
-human brain.
+A local-first cognitive system designed to build internal representations, learn from experience, preserve evidence, and progressively develop language capabilities.
 
-## Project vision
+<p>
+  <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/license-Apache%202.0-green.svg"></a>
+  <img alt="Status" src="https://img.shields.io/badge/status-experimental-orange">
+  <img alt="Architecture" src="https://img.shields.io/badge/architecture-modular-blue">
+  <img alt="Local first" src="https://img.shields.io/badge/local--first-yes-important">
+  <img alt="Cognition" src="https://img.shields.io/badge/cognitive%20core-M14c--A-success">
+  <img alt="Last commit" src="https://img.shields.io/github/last-commit/vmDeshpande/Arcon-new">
+  <img alt="Stars" src="https://img.shields.io/github/stars/vmDeshpande/Arcon-new?style=social">
+</p>
 
-A locally controlled cognitive architecture that builds its own world model
-from raw numeric observations, persists it, and improves through prediction
-error — combined, in later milestones, with a locally deployed language model
-adapted specifically for Arcon. The language model is one component of the
-system; it is not the cognitive authority.
+<p>
+  <a href="docs/ARCON_CORE_PRINCIPLE_v2.md"><strong>Core Principle</strong></a>
+  &middot;
+  <a href="docs/ARCON_ROADMAP_v2.md"><strong>Roadmap</strong></a>
+  &middot;
+  <a href="docs/ARCHITECTURE.md"><strong>Architecture</strong></a>
+  &middot;
+  <a href="docs/MODEL_DEVELOPMENT.md"><strong>Model Development</strong></a>
+  &middot;
+  <a href="https://github.com/vmDeshpande/Arcon-new/issues"><strong>Issues</strong></a>
+</p>
 
-## Core principle (v2)
+<p>
+  <a href="#overview">Overview</a>
+  &middot;
+  <a href="#architecture">Architecture</a>
+  &middot;
+  <a href="#current-capabilities">Capabilities</a>
+  &middot;
+  <a href="#getting-started">Getting Started</a>
+  &middot;
+  <a href="#development-roadmap">Roadmap</a>
+  &middot;
+  <a href="#contributing">Contributing</a>
+</p>
 
-> Arcon must remain architecturally and cognitively independent, not
-> necessarily pretrained-weight independent.
+</div>
 
-Arcon is permitted to use a pretrained foundation model as its language
-foundation and fine-tune it for Arcon's identity, personality, English
-conversation, instruction following, structured planning proposals and
-structured tool use. Pretrained weights do not compromise Arcon's independence:
-its identity, cognitive architecture, memory, goals, evidence, decisions,
-tools, permissions, learning governance and runtime remain under Arcon's
-control.
+---
 
-Authoritative sources:
+## Overview
 
-- [docs/ARCON_CORE_PRINCIPLE_v2.md](docs/ARCON_CORE_PRINCIPLE_v2.md) — governing
-  principles (v2.0, adopted 14 December 2026)
-- [docs/ARCON_ROADMAP_v2.md](docs/ARCON_ROADMAP_v2.md) — development roadmap
-  (post-M14c-A)
+**Arcon is an experimental developmental cognitive agent.** It is being built around the idea that an agent should have its own cognitive architecture: systems for perception, attention, memory, association, prediction, learning, motivation, goals, evidence retrieval, reasoning, and decision evaluation.
 
-The earlier blanket prohibition on pretrained models and the requirement that
-the conversational model be initialized randomly are superseded by v2. See
-`research/CORE PRINCIPLE RULE.txt` (historical, superseded — banner at top).
+Rather than treating a language model as the entire agent, Arcon treats language as one capability within a larger system. Its cognitive state and experience are managed by Arcon-owned components, with explicit persistence, evidence provenance, evaluation, and bounded interfaces.
 
-## Official development direction
+The project is local-first. Its core cognitive runtime is implemented in TypeScript and uses SQLite for persistence. An optional Python perception worker provides an experimental path for feature extraction and audio segmentation.
 
-**Pretrained foundation model + Arcon-specific fine-tuning + independent
-cognitive architecture.**
+Arcon is a work in progress. It is not a finished intelligent system and makes no claim of consciousness, sentience, general intelligence, human-like understanding, or equivalence to a biological brain.
 
-- Selected foundation-model candidate: **`Qwen/Qwen3-1.7B-Base`**
-  ([huggingface.co/Qwen/Qwen3-1.7B-Base](https://huggingface.co/Qwen/Qwen3-1.7B-Base))
-  — the **Base** checkpoint, not an instruction-tuned/chat variant. It will
-  serve as Arcon's language foundation.
-- Selection is the current development decision, still subject to LLM-0
-  validation and hardware benchmarking (see
-  [docs/MODEL_DEVELOPMENT.md](docs/MODEL_DEVELOPMENT.md)). No fine-tuning has
-  happened yet; the model is not integrated into the runtime and has not
-  acquired Arcon's identity or capabilities.
-- We use a pretrained foundation to obtain fluent natural language without
-  recreating language pretraining from scratch, while keeping cognition,
-  memory, evidence, decisions and tools independent of any single checkpoint.
+<table>
+  <tr>
+    <td width="33%">
+      <strong>Independent cognition</strong><br>
+      Memory, evidence, goals, decisions, and cognitive runtime remain under Arcon's control.
+    </td>
+    <td width="33%">
+      <strong>Experience-driven systems</strong><br>
+      Observations feed pattern learning, prediction, association, memory, and evaluation.
+    </td>
+    <td width="33%">
+      <strong>Local-first design</strong><br>
+      The implemented cognitive runtime runs locally without requiring a hosted LLM API.
+    </td>
+  </tr>
+</table>
 
-## Architecture at a glance
+## Core Principle
 
-Three coordinated layers (roadmap v2, §3):
+> **Arcon must remain architecturally and cognitively independent, not necessarily pretrained-weight independent.**
 
-- **Language Model (planned, LLM-1/LLM-2)** — natural-language conversation,
-  Arcon identity/personality presentation, instruction interpretation,
-  structured plan proposals, structured tool requests, and explanations based
-  on results supplied by Arcon's cognitive systems. It may propose; it does
-  not unilaterally authorize, and it is not the sole cognitive authority.
-- **Cognition Engine (implemented, M14a–M14c-A)** — evidence validation,
-  reasoning control, uncertainty, goal management/evaluation, decision
-  selection, outcome evaluation, and learning governance.
-- **Specialized cognitive systems (implemented)** — Working Memory, Episodic
-  Memory, Semantic Memory, Memory Consolidation, Attention, Concept
-  Formation, Association, Prediction, Learning, Motivation, Curiosity,
-  Goal System, Evidence Retrieval, Reasoning Engine, Decision System,
-  Outcome Evaluator.
+Arcon may use a pretrained foundation model as its language foundation and fine-tune it for Arcon's identity, personality, English conversation, instruction following, planning proposals, and structured tool use.
 
-Memory and grounding: model weights are not Arcon's live memory. Dynamic
-facts and experiences must come from Arcon's memory systems with evidence and
-provenance preserved; the model must not invent memories.
+Pretrained weights do not compromise Arcon's independence. Arcon continues to own its cognitive architecture, runtime, memory, goals, evidence, decisions, tools, permissions, learning governance, and model lifecycle.
 
-Tool execution: the language model may propose structured tool requests only.
-A separate execution system must validate tool identity, schema, arguments,
-permissions and risk; high-impact operations require human approval. The
-model never receives unrestricted shell/filesystem/network authority.
+The previous blanket prohibition on pretrained models has been superseded by Core Principle v2.0, adopted on 14 December 2026.
 
-Technology stack now: TypeScript (Node.js), `better-sqlite3`, `tsx`, `vitest`;
-Python 3.10+ standard library (optional perception worker); SQLite for
-persistence. Local-first: core functionality must run locally without a
-mandatory external LLM API.
+**Authoritative documents:**
+- [Arcon Core Principle v2](docs/ARCON_CORE_PRINCIPLE_v2.md)
+- [Arcon Development Roadmap v2](docs/ARCON_ROADMAP_v2.md)
 
-## What Arcon currently does
+## Current Development Direction
 
-Working Beta (verified by tests), through **M14c-A**:
+Arcon's direction is:
 
-- **Pattern recognition and persistent pattern memory** — online prototype
-  clustering with familiarity and novelty tracking, stored in SQLite.
-- **First- and second-order prediction** — successor-count prediction with
-  prediction error, evaluated before learning so observation cannot leak into
-  its own forecast.
-- **Learning from prediction errors** — experience classified as novel,
-  predictable, sequence error or unpredicted; adaptive learning rate driven by
-  an error EMA.
-- **Associative memory** — sliding-window co-occurrence with time decay.
-- **Persistent pattern memory** — patterns, transitions, errors and
-  associations survive process restart via SQLite (`data/arcon.db`).
-- **Episodic memory** — one recorded episode per observation processed by
-  Arcon, including the original observation and its cognitive outcomes
-  (attention, prediction, learning); survives process restart.
-- **Semantic memory** — evidence-backed candidate knowledge derived from
-  recorded experiences (subject/predicate/object relationships with supporting
-  and contradicting evidence, provenance, and confidence); survives process
-  restart.
-- **Concept formation** — groups distinct Attention patterns into flat
-  higher-level concepts by centroid proximity (RMS threshold 0.25);
-  in-memory derived state reconstructed from persisted patterns on startup,
-  exposed per-observation in WorkingMemory.
-- **Memory consolidation (M12)** — explicit, evidence-backed statistical
-  summaries (`pattern_statistics`, `pattern_sequence`) with provenance.
-- **Goals and intrinsic motivation (M13)** — five motivation signals
-  (novelty, prediction uncertainty, prediction error, knowledge gap,
-  exploration opportunity) computed from Arcon's own cognitive state;
-  CuriositySystem proposes investigation goals, GoalSystem manages their
-  persisted lifecycle (proposed → active → paused/completed/abandoned),
-  and GoalEvaluator measures progress against later episodes. Goals are
-  deduplicated persistently by target and creating-episode evidence,
-  synchronized into Working Memory, and restored across restart. Each
-  pipeline stage is failure-isolated. No LLM is involved in the current
-  runtime.
-- **Evidence retrieval and reasoning (M14a)** — bounded, provenance-preserving
-  `EvidenceRetriever` plus a deterministic `ReasoningEngine` (relationship
-  traversal, evidence comparison, similar patterns, conservative
-  contradiction identification, ordinal evidence strength, sequence
-  projection). Read-only over existing memory.
-- **Decision system and outcome evaluator (M14b)** — evidence-bound internal
-  decision candidates with transparent deterministic scoring and
-  deduplication, plus an `OutcomeEvaluator` that compares predictions only
-  against later, temporally eligible evidence. Internal intentions only; no
-  external execution.
-- **Cognitive runtime adapter (M14c-A)** — first runtime integration: after
-  the existing goal lifecycle, retrieves bounded evidence for the recorded
-  episode, runs supported reasoning, selects an internal decision, records a
-  marker-only `cognitive_result`, and publishes `DECISION_MADE`, with
-  per-substage failure isolation. It does not execute intentions, create
-  goals from decisions, track pending decisions, or evaluate outcomes at
-  runtime (those are M14c-B–M14c-F).
-- **Optional audio perception** — synthetic PCM feature extraction and
-  acoustic event segmentation (no real microphone backend).
-- **Optional Python worker** — NDJSON feature extraction and segmentation
-  worker (NumPy for feature extraction, see `python/requirements.txt`),
-  disabled by default; TypeScript fallback works.
+**Pretrained foundation model + Arcon-specific fine-tuning + independent cognitive architecture.**
 
-There is currently **no language-model conversation** in the runtime. Natural
-language work is planned (M15, LLM-0–LLM-3, M16, M17 in the v2 roadmap), not
-implemented.
+The selected foundation-model candidate is **[Qwen3-1.7B-Base](https://huggingface.co/Qwen/Qwen3-1.7B-Base)**.
 
-## Current architecture (implemented code)
+It is specifically the **Base checkpoint**, not an instruction-tuned/chat variant. It is intended to become Arcon's replaceable language foundation after validation and adaptation.
 
-TypeScript owns the cognitive runtime and persistent cognitive state:
+Model integration is not implemented yet:
 
-- `src/core/` — Arcon lifecycle, event bus, types
-- `src/cognition/` — attention, concept formation, prediction, association,
-  learning, motivation, goals, reasoning (M14a), decision (M14b),
-  runtime (M14c-A `CognitiveRuntimeAdapter`)
-- `src/memory/` — PatternStore (SQLite, sole database owner for patterns),
-  WorkingMemory (active cognitive workspace / Global Workspace),
-  EpisodicMemory (persistent experience history), SemanticMemory
-  (evidence-backed candidate knowledge), MemoryConsolidation
-- `src/perception/audio/` — optional audio pipeline
-- `src/infrastructure/` — optional Python worker supervisor (NDJSON over
-  stdin/stdout)
+- The checkpoint has not been downloaded or benchmarked in this repository.
+- No Arcon fine-tuning has taken place.
+- No model adapter or training dataset exists here.
+- The language model is not connected to the runtime.
 
-Python is optional and experimental; it never owns cognitive state and never
-accesses the database. No pretrained model is integrated yet; when the
-Qwen candidate passes LLM-0 it will be a replaceable, versioned language
-component — never the cognitive core or authority. See
-`docs/ARCHITECTURE.md` and `docs/COGNITIVE_ARCHITECTURE.md`.
+The next model phase, **LLM-0**, validates the exact checkpoint, license, tokenizer, inference runtime, local performance, and LoRA/QLoRA feasibility on the target hardware. See [Model Development](docs/MODEL_DEVELOPMENT.md).
 
-## Cognitive processing pipeline (implemented)
+## Architecture
 
-Observation → Working Memory → Attention → ConceptFormation → Association →
-Prediction → Learning → PatternStore → EpisodicMemory → SemanticMemory →
-MemoryConsolidation (explicit) → Motivation → Curiosity → GoalSystem →
-GoalEvaluator → CognitiveRuntimeAdapter (M14c-A: evidence retrieval →
-reasoning → decision marker + `DECISION_MADE`)
+Arcon is composed of three coordinated layers. They have different responsibilities and authority.
 
-See `docs/COGNITIVE_ARCHITECTURE.md` for what each component currently does,
-and what is explicitly not implemented.
+### Architecture at a glance
 
-## Repository structure
+```mermaid
+flowchart TB
+    Human["Human input / environment"]
+    Perception["Perception and input normalization"]
+    Language["Arcon Language Model<br/>(planned: Qwen3-1.7B-Base adaptation)"]
+    Cognition["Cognition Engine<br/>(evidence, reasoning, goals, decisions)"]
+    Memory["Memory Systems<br/>(working, episodic, semantic, patterns)"]
+    Learning["Learning, prediction and association"]
+    Tools["Specialized systems and future tool executor"]
+    Response["Validated result / language response"]
 
-```
-src/          TypeScript cognitive runtime
-tests/        vitest test suite (unit, integration, Beta, M13/M14)
-python/       optional Python NDJSON worker
-data/         runtime SQLite database (not version controlled)
-docs/         permanent documentation (incl. ARCON_CORE_PRINCIPLE_v2.md,
-              ARCON_ROADMAP_v2.md, MODEL_DEVELOPMENT.md)
-research/     historical CORE PRINCIPLE RULE.txt (superseded) and diagrams
+    Human --> Perception
+    Perception --> Language
+    Language -->|"structured interpretation / proposal"| Cognition
+    Cognition <--> Memory
+    Cognition <--> Learning
+    Cognition -->|"validated internal request"| Tools
+    Tools --> Cognition
+    Cognition --> Response
+    Response --> Human
 ```
 
-No `ml/` training workspace exists yet; it is a possible future location
-described in the roadmap, not current structure.
+### 1. Language Model — planned
 
-## Installation and setup
+The intended local foundation model will provide:
+
+- Natural-language conversation and instruction interpretation.
+- Arcon's identity, personality, and communication style.
+- Structured plan proposals.
+- Structured tool requests using registered schemas.
+- Natural-language explanations based on evidence and results supplied by Arcon's systems.
+
+The model may interpret and propose. It cannot independently authorize actions, overwrite authoritative memory, or override the Cognition Engine.
+
+### 2. Cognition Engine — implemented through M14c-A
+
+The Cognition Engine provides the control and evaluation layer:
+
+- Evidence retrieval and provenance.
+- Deterministic reasoning operations.
+- Uncertainty and contradiction handling.
+- Goal management and evaluation.
+- Decision-candidate generation and selection.
+- Outcome evaluation.
+- Cognitive runtime integration.
+
+The current M14c-A adapter connects evidence retrieval, reasoning, and decision selection to the observation lifecycle. Its decision output is marker-only; it does not yet execute intentions or evaluate pending decisions at runtime.
+
+### 3. Specialized Cognitive Systems
+
+Each system owns its own state and responsibility:
+
+| System | Responsibility |
+|---|---|
+| **Working Memory** | Bounded active context and Global Workspace. |
+| **Attention** | Prioritizes observed patterns and active context. |
+| **Concept Formation** | Groups similar attention patterns into higher-level concepts. |
+| **Association** | Tracks co-occurrence relationships over a sliding window. |
+| **Prediction** | Predicts successor patterns and exposes prediction errors. |
+| **Learning** | Classifies observations and adjusts learning from prediction errors. |
+| **PatternStore** | Persists patterns, transitions, and association state in SQLite. |
+| **Episodic Memory** | Stores timestamped observation experiences. |
+| **Semantic Memory** | Stores evidence-backed candidate relationships and provenance. |
+| **Memory Consolidation** | Produces bounded statistical summaries from past episodes. |
+| **Motivation and Curiosity** | Derive motivation signals and propose investigation goals. |
+| **Goal System** | Manages persistent goal lifecycle and progress evaluation. |
+| **Evidence Retriever** | Retrieves bounded evidence from cognitive stores. |
+| **Reasoning Engine** | Performs supported relationship, comparison, similarity, contradiction, and sequence operations. |
+| **Decision System** | Scores and selects eligible internal decision candidates. |
+| **Outcome Evaluator** | Evaluates decisions against later, eligible evidence. |
+| **Cognitive Runtime Adapter** | Connects M14a/M14b into the existing Arcon observation lifecycle. |
+
+### Authority, memory, and tools
+
+- **Cognitive authority:** The Cognition Engine validates model proposals against actual state, evidence, goals, uncertainty, and policy.
+- **Memory independence:** Model weights are not Arcon's live or authoritative memory. Dynamic facts and experiences must be retrieved from Arcon-controlled memory systems with provenance.
+- **Tool boundary:** A model may propose a structured tool request. A separate executor must validate tool identity, schema, arguments, permissions, risk, and approval requirements before execution. High-impact operations require human approval.
+- **Learning governance:** Model updates follow a controlled, reproducible, evaluated, versioned, and reversible process. Private conversations and memory records are not automatically training data.
+
+## Current Capabilities
+
+The implemented cognitive runtime has reached **M14c-A**. The following capabilities are represented in the current TypeScript implementation.
+
+<table>
+  <tr>
+    <td width="50%">
+      <strong>Pattern learning and prediction</strong><br>
+      Online prototype clustering, familiarity and novelty tracking, successor prediction, prediction-error classification, and adaptive learning rates.
+    </td>
+    <td width="50%">
+      <strong>Persistent memory</strong><br>
+      SQLite-backed pattern state, episodic observations, semantic candidate knowledge, and explicit statistical memory consolidation.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%">
+      <strong>Concepts and associations</strong><br>
+      Incremental concept formation from attention patterns and sliding-window co-occurrence associations.
+    </td>
+    <td width="50%">
+      <strong>Motivation and goals</strong><br>
+      Motivation signals, curiosity-driven investigation proposals, persistent goal lifecycle, and progress evaluation.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%">
+      <strong>Evidence and reasoning</strong><br>
+      Bounded evidence retrieval, relationship traversal, evidence comparison, pattern similarity, contradiction identification, and sequence projection.
+    </td>
+    <td width="50%">
+      <strong>Decision evaluation</strong><br>
+      Evidence-bound decision candidates, deterministic scoring and deduplication, and temporal outcome evaluation.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%">
+      <strong>Runtime integration</strong><br>
+      M14c-A integrates reasoning and decision selection into the observation pipeline with marker-only results and failure isolation.
+    </td>
+    <td width="50%">
+      <strong>Optional perception path</strong><br>
+      Synthetic PCM feature extraction, audio event segmentation, and an optional Python worker for NumPy-based feature extraction.
+    </td>
+  </tr>
+</table>
+
+### What is not implemented yet
+
+Arcon currently has **no natural-language LLM conversation in its runtime**. The following are planned rather than completed:
+
+- Qwen3 foundation-model validation, download, fine-tuning, and integration.
+- Natural-language input understanding and conversational identity.
+- Temporal evidence adapter and pending-decision lifecycle (M14c-B/C).
+- Runtime intention handlers and guarded subgoal creation (M14c-D/E).
+- Full M14c integration verification (M14c-F).
+- A production tool execution system and permission framework.
+- Real microphone capture, speech recognition, and speech synthesis.
+- Multimodal language/cognition integration.
+
+See [Beta Status](docs/BETA_STATUS.md) for verified implementation status and limitations.
+
+## Cognitive Processing Pipeline
+
+The implemented observation pipeline is:
+
+```text
+Observation
+    |
+    v
+Working Memory
+    |
+    v
+Attention
+    |
+    v
+Concept Formation
+    |
+    v
+Association
+    |
+    v
+Prediction
+    |
+    v
+Learning
+    |
+    v
+PatternStore
+    |
+    v
+Episodic Memory
+    |
+    v
+Semantic Memory
+    |
+    v
+Motivation -> Curiosity -> Goal System -> Goal Evaluator
+    |
+    v
+CognitiveRuntimeAdapter (M14c-A)
+    |
+    +-- Evidence Retrieval
+    +-- Supported Reasoning Operations
+    +-- Decision Selection
+    +-- Marker-only cognitive_result + DECISION_MADE
+```
+
+Memory consolidation is an explicit operation, not an automatic stage in every observation.
+
+M14c-A does not yet execute selected intentions, create goals from decisions, maintain pending decisions, or evaluate outcomes at runtime. Those capabilities belong to later M14c milestones.
+
+For detailed behavior and data contracts, see [Cognitive Architecture](docs/COGNITIVE_ARCHITECTURE.md).
+
+## Technology Stack
+
+| Layer | Technology | Role |
+|---|---|---|
+| Cognitive runtime | TypeScript / Node.js | Owns observation processing and cognitive orchestration. |
+| Persistence | SQLite / better-sqlite3 | Local persistence for patterns, episodes, semantic knowledge, and goals. |
+| Development runner | tsx | Runs the TypeScript entry point. |
+| Tests | Vitest | Unit, integration, and regression testing. |
+| Optional perception worker | Python 3.10+ | Experimental NDJSON worker for feature extraction and segmentation. |
+| Python feature extraction | NumPy | Used by the optional Python perception worker. |
+| Planned language foundation | Qwen3-1.7B-Base | Candidate for local Arcon-specific language adaptation after LLM-0 validation. |
+
+The TypeScript runtime remains the cognitive authority. The Python worker is optional, disabled by default, and does not own cognitive state or access the SQLite database.
+
+## Getting Started
+
+Arcon currently runs a local cognitive demonstration. It does not require an LLM provider key or a downloaded model.
+
+### Prerequisites
+
+- Node.js (LTS recommended).
+- npm.
+- Python 3.10+ only if using the optional Python perception worker.
+
+### 1. Clone the repository
+
+```bash
+git clone https://github.com/vmDeshpande/Arcon-new.git
+cd Arcon-new
+```
+
+### 2. Install dependencies
 
 ```bash
 npm install
 ```
 
-Python (optional, Windows):
-
-```cmd
-cd python
-py -3 -m venv .venv
-.venv\Scripts\activate
-```
-
-No required environment variables. Default database path: `data/arcon.db`.
-
-## Running Arcon
+### 3. Run the cognitive demonstration
 
 ```bash
 npm run dev
 ```
 
-Runs `tsx src/index.ts`: learns A → B, presents an unexpected C, logs
-prediction updates. Python is disabled by default. This demonstration does
-not exercise any language model.
+The current entry point runs a built-in demonstration that observes the repeating sequence A -> B and then an unexpected C, logging prediction updates.
 
-## Running tests
+Python is disabled by default. The demonstration does not exercise a language model.
+
+### Optional: Python perception worker
+
+Create a virtual environment from the repository root:
+
+**Windows CMD**
+
+```cmd
+cd python
+py -3 -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements.txt
+```
+
+**PowerShell**
+
+```powershell
+cd python
+py -3 -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+```
+
+The Python worker uses NumPy for feature extraction. Segmentation is implemented in pure Python. The worker is optional and disabled by default; see [Python README](python/README.md).
+
+## Testing and Development
+
+Run the test suite:
 
 ```bash
 npm test
 ```
 
-Latest verified results (see `docs/TESTING.md` for detail):
+Run tests in watch mode:
 
-- M13 audit: 335 tests passing, 0 failing.
-- M14a: 377 tests passing, 0 failing.
-- M14b: **455 tests passing, 0 failing** (31 files).
-- M14c-A: 24 new tests passing plus 132 M14a/M14b/FailureIsolation
-  regression tests. The full 455-test suite was not re-run for M14c-A
-  because it rewrites tracked `data/test-*.db` artifacts.
+```bash
+npm run test:watch
+```
 
-Repo-wide `npx tsc --noEmit` still reports pre-existing configuration-class
-errors; M14a/M14b/M14c-A sources report zero semantic errors in their own
-files. See `docs/TESTING.md`.
+Run the demonstration:
 
-## Current development stage
+```bash
+npm run dev
+```
 
-**M1–M13 complete. M14a, M14b, and M14c-A complete. Next: M14c-B**
-(temporal evidence adapter). Beta 1–4 verdict remains READY WITH DOCUMENTED
-LIMITATIONS for the cognitive core; see `docs/BETA_STATUS.md`.
+Tests use Vitest. SQLite tests should use isolated temporary databases and avoid modifying the local runtime database.
 
-Limitations:
+### Verified test history
 
-- Audio pipeline optional; no real microphone backend.
-- Python perception experimental; not fully benchmarked.
-- Full Python performance benchmarking incomplete.
-- Under heavy parallel load the full suite can occasionally exceed the
-  default 5s per-test timeout for the Python-spawning Parity test and the
-  150-goal capacity test; both pass individually and in final audit runs.
-- No language model, speech recognition, or tool-execution system is
-  implemented yet (planned per roadmap v2).
+The repository's documentation records these milestone results:
 
-## Known limitations
+| Stage | Reported result |
+|---|---|
+| M13 closure | 335 tests passing. |
+| M14a | 377 tests passing. |
+| M14b | 455 tests passing across 31 files. |
+| M14c-A | 24 new adapter/integration tests and 132 related regression tests passing. |
 
-- Experimental system; no semantic understanding.
-- No integrated pretrained model yet. `Qwen/Qwen3-1.7B-Base` is the selected
-  candidate for LLM-0 validation only — not downloaded, benchmarked,
-  fine-tuned, or integrated as of this revision.
-- Audio perception basic and synthetic only.
-- Python optional, experimental, not benchmarked end-to-end.
-- Intrinsic motivation (M13) is implemented as signal-driven goal
-  proposal/evaluation; it is not consciousness or human-like understanding.
+The full 455-test suite was not rerun at M14c-A closure because the suite rewrites tracked test database artifacts. Consult [Testing](docs/TESTING.md) for exact run context and known issues. These are milestone-specific historical results, not a claim that every test was rerun at the current revision.
+
+Repo-wide TypeScript diagnostics have known configuration/strictness debt. Do not interpret a passing test run as a clean TypeScript result; see the testing documentation.
+
+## Repository Structure
+
+```text
+Arcon-new/
+|-- src/
+|   |-- core/                  # Arcon lifecycle, event bus, core types
+|   |-- cognition/
+|   |   |-- attention/         # Attention system
+|   |   |-- concept-formation/ # Incremental concept formation
+|   |   |-- association/       # Co-occurrence association
+|   |   |-- prediction/        # Successor prediction
+|   |   |-- learning/          # Prediction-error-driven learning
+|   |   |-- motivation/        # Motivation and curiosity
+|   |   |-- goals/             # Goal lifecycle and evaluation
+|   |   |-- reasoning/         # Evidence retrieval and reasoning (M14a)
+|   |   |-- decision/          # Decision and outcome evaluation (M14b)
+|   |   '-- runtime/           # Cognitive runtime adapter (M14c-A)
+|   |-- memory/                # Pattern, working, episodic, semantic memory
+|   |-- perception/audio/      # Optional audio feature pipeline
+|   '-- infrastructure/       # Optional Python worker supervision
+|-- tests/                     # Vitest unit, integration and regression tests
+|-- python/                    # Optional Python NDJSON perception worker
+|-- data/                      # Local runtime SQLite data (gitignored)
+|-- docs/                      # Principles, roadmap, architecture and guides
+|   '-- archive/               # Historical engineering reports
+|-- research/                  # Historical research material and diagrams
+|-- package.json
+|-- tsconfig.json
+|-- vitest.config.ts
+'-- LICENSE
+```
+
+No model-training workspace or checkpoint is currently present in the repository.
+
+## Development Roadmap
+
+Milestones are dependency-based, not calendar promises. Work advances when acceptance criteria pass.
+
+| Milestone | Focus | Status |
+|---|---|---|
+| M1–M13 | Core cognitive systems, memory, motivation, and goals | Complete |
+| M14a | Evidence Retrieval and Reasoning Engine | Complete |
+| M14b | DecisionSystem and OutcomeEvaluator | Complete |
+| M14c-A | Initial cognitive runtime integration | Complete |
+| M14c-B | Temporal evidence adapter | Next |
+| M14c-C | Pending decision lifecycle | Planned |
+| M14c-D | Internal intention handlers | Planned |
+| M14c-E | Guarded subgoal creation | Planned |
+| M14c-F | Integrated cognitive Beta verification | Planned |
+| M15 | Language foundations, contracts, and data governance | Planned |
+| LLM-0 | Validate Qwen3-1.7B-Base and local training feasibility | Planned |
+| LLM-1 | Arcon identity and language adaptation | Planned |
+| LLM-2 | Structured planning and tool interaction | Planned |
+| M16 | Grounded language and memory integration | Planned |
+| LLM-3 | Evaluation and controlled model improvement | Planned |
+| M17 | Full language/cognition integration | Planned |
+| M18+ | Voice and multimodal development | Future |
+
+### Model development sequence
+
+1. **LLM-0 — Validation:** Verify checkpoint revision and license, inspect tokenizer/chat template, benchmark local inference, measure VRAM, and test LoRA/QLoRA feasibility on the actual target machine.
+2. **LLM-1 — Identity and language:** Adapt identity, personality, English conversation, instruction following, uncertainty, and grounded self-description.
+3. **LLM-2 — Structured interaction:** Train and evaluate schema-valid tool proposals, bounded multi-step plans, result interpretation, and error recovery.
+4. **LLM-3 — Evaluation and governance:** Maintain fixed benchmarks, regression tests, versioned adapters, reproducibility, human approval, promotion, and rollback.
+
+Primary development hardware documented for LLM-0:
+
+- NVIDIA RTX 3050 Laptop GPU, 6 GB VRAM.
+- 16 GB system RAM.
+- Intel i5 13th generation.
+- Windows 11.
+
+These specifications are a benchmark target, not a guarantee that a particular fine-tuning configuration will fit. Measure actual VRAM and stability before training.
+
+See [Roadmap](docs/ARCON_ROADMAP_v2.md) and [Model Development](docs/MODEL_DEVELOPMENT.md) for acceptance criteria and details.
 
 ## Documentation
 
-| Document | Location |
+| Document | Description |
 |---|---|
-| Core principle (authoritative, v2) | `docs/ARCON_CORE_PRINCIPLE_v2.md` |
-| Roadmap (authoritative, v2) | `docs/ARCON_ROADMAP_v2.md` |
-| Model development (LLM-0–LLM-3) | `docs/MODEL_DEVELOPMENT.md` |
-| Architecture | `docs/ARCHITECTURE.md` |
-| Cognitive architecture | `docs/COGNITIVE_ARCHITECTURE.md` |
-| Development | `docs/DEVELOPMENT.md` |
-| Testing | `docs/TESTING.md` |
-| Beta status | `docs/BETA_STATUS.md` |
-| Research | `docs/RESEARCH.md` |
-| Documentation index | `docs/README.md` |
-| Historical core principle (superseded) | `research/CORE PRINCIPLE RULE.txt` |
+| [Core Principle v2](docs/ARCON_CORE_PRINCIPLE_v2.md) | Governing principles, independence, authority, memory, tools, and learning governance. |
+| [Development Roadmap v2](docs/ARCON_ROADMAP_v2.md) | Authoritative milestone plan from M14c-B through M18+. |
+| [Model Development](docs/MODEL_DEVELOPMENT.md) | Qwen foundation validation, adaptation stages, evaluation, and rollback. |
+| [Architecture](docs/ARCHITECTURE.md) | Implemented system structure, modules, data flow, and persistence. |
+| [Cognitive Architecture](docs/COGNITIVE_ARCHITECTURE.md) | Detailed cognitive lifecycle and component behavior. |
+| [Beta Status](docs/BETA_STATUS.md) | Verified milestone status, test evidence, and current limitations. |
+| [Development](docs/DEVELOPMENT.md) | Setup, configuration, commands, and contributor workflow. |
+| [Testing](docs/TESTING.md) | Test organization, commands, results, and known issues. |
+| [Research](docs/RESEARCH.md) | Research directions clearly separated from implemented functionality. |
+| [Documentation Index](docs/README.md) | Entry point for project documentation. |
+| [Python Worker](python/README.md) | Optional perception worker setup and protocol. |
 
-## Future development direction
+## Contributing
 
-Per `docs/ARCON_ROADMAP_v2.md` (dependency milestones, not calendar
-promises): M14c-B temporal evidence adapter → M14c-C pending decision
-lifecycle → M14c-D internal intention handlers → M14c-E guarded subgoal
-creation → M14c-F integration verification → M15 language foundations →
-LLM-0 foundation-model validation (`Qwen/Qwen3-1.7B-Base`) → LLM-1 identity/
-language adaptation → LLM-2 structured planning/tool interaction → M16
-grounded language/memory integration → LLM-3 evaluation and controlled
-improvement → M17 full language/cognition integration → M18+ voice/multimodal
-development. Research directions (uncertainty estimation, variable-order
-prediction, concept drift, hierarchical representations) remain in
-`docs/RESEARCH.md`. All future work preserves cognitive independence: the
-language model proposes, the Cognition Engine and specialized systems decide,
-validate, remember and execute under policy.
+Arcon is an evolving research and engineering project. Contributions should preserve the separation between language generation and cognitive authority.
+
+Before proposing changes:
+
+1. Read the [Core Principle](docs/ARCON_CORE_PRINCIPLE_v2.md).
+2. Review the [Roadmap](docs/ARCON_ROADMAP_v2.md).
+3. Understand the relevant subsystem in [Architecture](docs/ARCHITECTURE.md) and [Cognitive Architecture](docs/COGNITIVE_ARCHITECTURE.md).
+4. Add tests for behavior changes and preserve evidence/provenance guarantees.
+5. Keep documentation aligned with actual implementation status.
+
+Do not describe planned functionality as implemented. Do not bypass memory ownership, evidence validation, decision governance, or tool permission boundaries.
+
+For bugs, questions, and proposals, use [GitHub Issues](https://github.com/vmDeshpande/Arcon-new/issues).
 
 ## License
 
-Apache License 2.0 (Apache-2.0). See `LICENSE`.
+Arcon is licensed under the [Apache License 2.0](LICENSE).
+
+---
+
+<div align="center">
+
+**Arcon — independent cognition, grounded in experience.**
+
+<sub>Experimental software. Capabilities are limited to the implemented and verified milestones.</sub>
+
+</div>

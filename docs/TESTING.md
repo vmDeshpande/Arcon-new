@@ -25,7 +25,7 @@
 | `tests/GoalSystem.test.ts` | GoalSystem lifecycle, persistence, capacity, transitions, user goals, D7 atomic capacity |
 | `tests/GoalEvaluator.test.ts` | GoalEvaluator progress evaluation, completion criteria, goal status filtering, D3 idempotent evidence_count, D4 creation-episode skip |
 | `tests/MotivationGoalsIntegration.test.ts` | Full integration: motivation → curiosity → goals → evaluation → completion |
-| `tests/FailureIsolation.test.ts` | D6 independent failure isolation around each M13 pipeline stage (EventBus try/catch boundaries) |
+| `tests/FailureIsolation.test.ts` | D6 independent failure isolation around each M13 pipeline stage in Arcon's observation handler (per-stage try/catch boundaries, logging, continued evaluation of other goals) |
 | `tests/BetaPersistence.test.ts` | Beta 2: multiple restart cycles, persisted transitions |
 | `tests/BetaAudio.test.ts` | Beta 3: deterministic audio into cognitive observations |
 | `tests/Parity.test.ts` | TypeScript ↔ Python feature and segmentation parity |
@@ -51,32 +51,53 @@ exists.
 
 ## Verified result
 
-Current local run (Windows): **322 tests passing, 2 pre-existing failures**
-(324 total). Baseline before Milestone 13 was 229 passing with the same
-single failure; Milestone 13 adds tests across 6 new/updated test files with
-no new failures. `npx tsc --noEmit` is not a project script and currently
-reports pre-existing repo-wide configuration errors (package `type` is
-`commonjs` while sources are ESM, plus unrelated strict-mode findings in
-untouched modules); the new Motivation/Goals code introduces no new semantic
-type errors beyond that shared configuration class.
+Final M13 audit run (Windows): **335 tests passing, 0 failing** (27 files).
+This is the 324-test baseline plus 11 audit-added tests (D2 evidence-identity
+cases, D7 atomicity, D6 cross-stage continuation, D5 Working Memory
+restart/single-entry assertions).
 
-The failures are pre-existing Windows `EBUSY` file-lock cleanup flakes in:
-- `tests/Prediction.test.ts` ("should restore transitions after restarting")
-- `tests/WorkingMemory.test.ts` ("two Arcon instances do not share working
-  memory")
+Audit-baseline run (before audit fixes) was 320 passing / 4 failing:
 
-In both cases the test logic passes, but removal of the temporary test
-directory fails because Windows briefly holds the SQLite file lock after
-store close. This is a pre-existing test-harness issue, not a cognitive
-logic failure, and it does not affect `data/arcon.db`.
+- `tests/Parity.test.ts` "frame features 440Hz" — 5s timeout under full-suite
+  parallel load; passes individually (2/2) and in final full runs.
+  Intermittent load timeout, not an M13 regression (test predates M13).
+  Scoped 30s timeouts were added to the two Python-spawning Parity tests.
+- `tests/MotivationGoalsIntegration.test.ts` "respects goal capacity limits
+  for completed goals" — 5s timeout under full-suite load; passes
+  individually and in final full runs. Intermittent load timeout; a scoped
+  30s timeout was added to that single test. No global timeout/concurrency
+  change was made.
+- `tests/Prediction.test.ts` "should restore transitions after restarting"
+  and `tests/WorkingMemory.test.ts` "two Arcon instances do not share
+  working memory" — reported as Windows `EBUSY` from cleanup in `finally`.
+  Investigation showed the EBUSY masked the primary failures: (1) first-order
+  `pattern_transitions` table was never created by PatternStore (pre-M13;
+  `PredictionSystem` with default context length 1 throws "no such table" on
+  a fresh database), and (2) the Working Memory test asserted a pre-M13 exact
+  entry count that M13 goal entries legitimately change. Both primaries are
+  fixed (table creation; isolation assertion without exact count) and cleanup
+  now retries directory removal instead of throwing on first EBUSY. The
+  previous claim that "test logic passes" in these two tests was incorrect:
+  the assertions after the masked points had not been reached.
 
-## Known Windows EBUSY issue
+There is no typecheck script in `package.json`. `npx tsc --noEmit` currently
+fails repo-wide with several hundred errors, overwhelmingly a pre-existing
+configuration class (`type: commonjs` vs ESM sources, `verbatimModuleSyntax`,
+`exactOptionalPropertyTypes`) plus strict-mode findings in untouched modules.
+M13 source-level semantic errors present at baseline (including
+`TS2565: Property 'goals' is used before being assigned` in `Arcon.ts`, the
+wiring defect behind D1/D2, and unknown Curiosity/Motivation constructor
+options) are fixed; the remaining Arcon.ts error (`memoryConsolidation`
+option typing) predates M13 (Memory Consolidation milestone).
+
+## Known Windows EBUSY issue (resolved)
 
 On Windows, `better-sqlite3` can retain a file lock briefly after a database
 connection is closed, causing `EBUSY: resource busy or locked` when a test
-deletes its temporary database directory. Workarounds already applied in
-tests: close stores before deleting directories and use `force: true`. The
-flake remains pre-existing and is documented in BETA_STATUS.md.
+deletes its temporary database directory. The two formerly failing tests now
+retry removal (20 attempts, 50ms apart) and do not mask primary assertion
+failures from `finally` blocks. Other tests already closed stores before
+deleting directories and swallowed cleanup errors.
 
 ## Python parity tests
 

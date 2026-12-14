@@ -97,10 +97,13 @@ modified by the test suite.
 
 - `src/index.ts` — application entry point
 - `src/core/` — Arcon runtime, EventBus, types
-- `src/cognition/` — attention, concept-formation, prediction, association, learning
+- `src/cognition/` — attention, concept-formation, prediction, association, learning,
+  motivation (MotivationSystem, CuriositySystem), goals (GoalSystem, GoalEvaluator)
 - `src/memory/` — PatternStore (SQLite), WorkingMemory (active cognitive
   workspace), EpisodicMemory (persistent experience history),
-  SemanticMemory (evidence-backed candidate knowledge)
+  SemanticMemory (evidence-backed candidate knowledge). GoalSystem persists
+  goals to the same SQLite database (`goals` table) and synchronizes them
+  into Working Memory; goal dedup history therefore survives restart.
 - `src/perception/audio/` — audio capture, pipeline, PCM features, segmenter
 - `src/infrastructure/` — Python worker, supervisor, protocol
 - `tests/` — vitest test suite

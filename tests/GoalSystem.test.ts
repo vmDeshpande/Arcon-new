@@ -329,6 +329,40 @@ describe("GoalSystem", () => {
     limitedSystem.close();
   });
 
+  it("is atomic when a database deletion fails during capacity enforcement (D7)", () => {
+    const dbPath = join(TEST_DB_DIR, "d7-atomic.db");
+    const limitedSystem = new GoalSystem({ databasePath: dbPath, maxGoals: 3 });
+
+    const ids: string[] = [];
+    for (let i = 0; i < 3; i++) {
+      const proposal = createMockProposal();
+      limitedSystem.createFromProposal(proposal);
+      limitedSystem.updateGoal(proposal.id, { status: "completed" });
+      ids.push(proposal.id);
+    }
+    expect(limitedSystem.getEntryCount()).toBe(3);
+
+    const db = (limitedSystem as any).db;
+    db.exec("CREATE TRIGGER fail_goal_delete BEFORE DELETE ON goals BEGIN SELECT RAISE(ABORT, 'delete failed'); END;");
+
+    const overflow = createMockProposal();
+    expect(() => limitedSystem.createFromProposal(overflow)).toThrow();
+
+    // Neither the new goal nor the eviction may be visible in memory.
+    expect(limitedSystem.getEntryCount()).toBe(3);
+    expect(limitedSystem.get(overflow.id)).toBeNull();
+    for (const id of ids) {
+      expect(limitedSystem.get(id)?.status).toBe("completed");
+    }
+    limitedSystem.close();
+
+    // The database must agree: the rolled-back goal is absent after reopen.
+    const reopened = new GoalSystem({ databasePath: dbPath, maxGoals: 3 });
+    expect(reopened.getEntryCount()).toBe(3);
+    expect(reopened.get(overflow.id)).toBeNull();
+    reopened.close();
+  });
+
   it("infers completion criteria from goal type", () => {
     const types: CuriosityGoalType[] = [
       "investigate_pattern",

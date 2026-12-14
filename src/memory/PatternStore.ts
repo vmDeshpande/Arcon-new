@@ -18,6 +18,12 @@ export interface StoredAssociation {
   lastAssociatedAt: number;
 }
 
+export interface StoredTransition {
+  fromPatternId: string;
+  toPatternId: string;
+  occurrences: number;
+}
+
 export interface StoredTransition2 {
   fromPatternId1: string;
   fromPatternId2: string;
@@ -67,6 +73,15 @@ export class PatternStore {
     )
   );
 `);
+
+    this.db.exec(`
+      CREATE TABLE IF NOT EXISTS pattern_transitions (
+        from_pattern_id TEXT NOT NULL,
+        to_pattern_id TEXT NOT NULL,
+        occurrences INTEGER NOT NULL,
+        PRIMARY KEY (from_pattern_id, to_pattern_id)
+      );
+    `);
 
     this.db.exec(`
       CREATE TABLE IF NOT EXISTS prediction_errors (

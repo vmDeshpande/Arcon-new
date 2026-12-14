@@ -496,7 +496,7 @@ describe("CuriositySystem", () => {
       closeDb(dbPath, secondGoals, second);
     });
 
-    it("reconsiders a target when genuinely new evidence (higher priority) arrives after restart", () => {
+    it("reconsiders a target when genuinely new evidence (new episode) arrives after restart", () => {
       const dbPath = join(TEST_DB_DIR, "dedup-restart-new-evidence.db");
       const { goalSystem, curiosity: first } = createCuriosityWithGoalSystem(dbPath);
       const { episode, pattern, signals, snapshot } = baseInputs("pattern-new-evidence");
@@ -510,9 +510,9 @@ describe("CuriositySystem", () => {
       goalSystem.close();
 
       const { goalSystem: secondGoals, curiosity: second } = createCuriosityWithGoalSystem(dbPath);
-      const newSignals = { ...signals, novelty: 0.9, explorationOpportunity: 0.9 };
-      const newSnapshot = { signals: newSignals, patternId: "pattern-new-evidence", conceptId: null, sourceEpisodeId: "ep-2" };
-      const proposals2 = second.evaluateAndPropose(episode, pattern, null, [], newSignals, newSnapshot);
+      const newEpisode = { ...episode, id: episode.id + "-new" };
+      const newSnapshot = { signals, patternId: "pattern-new-evidence", conceptId: null, sourceEpisodeId: newEpisode.id };
+      const proposals2 = second.evaluateAndPropose(newEpisode, pattern, null, [], signals, newSnapshot);
       expect(proposals2.length).toBeGreaterThan(0);
 
       closeDb(dbPath, secondGoals, second);
@@ -535,7 +535,7 @@ describe("CuriositySystem", () => {
       closeDb(dbPath, goalSystem, curiosity);
     });
 
-    it("reconsiders a completed goal when materially new evidence arrives", () => {
+    it("reconsiders a completed goal when materially new evidence (new episode) arrives", () => {
       const dbPath = join(TEST_DB_DIR, "dedup-completed-new.db");
       const { goalSystem, curiosity } = createCuriosityWithGoalSystem(dbPath);
       const { episode, pattern, signals, snapshot } = baseInputs("pattern-completed-new");
@@ -546,11 +546,96 @@ describe("CuriositySystem", () => {
       const goal = goalSystem.createFromProposal(proposals1[0]);
       goalSystem.completeGoal(goal.id, episode.id);
 
-      const newSignals = { ...signals, novelty: 0.9, explorationOpportunity: 0.9 };
-      const proposals2 = curiosity.evaluateAndPropose(episode, pattern, null, [], newSignals, { ...snapshot, signals: newSignals });
+      const newEpisode = { ...episode, id: episode.id + "-new" };
+      const proposals2 = curiosity.evaluateAndPropose(newEpisode, pattern, null, [], signals, { ...snapshot, sourceEpisodeId: newEpisode.id });
+      expect(proposals2.length).toBeGreaterThan(0);
+      // The terminal goal remains preserved in history alongside the new proposal's goal.
+      expect(goalSystem.get(goal.id)?.status).toBe("completed");
+
+      closeDb(dbPath, goalSystem, curiosity);
+    });
+
+    it("does not treat a higher priority alone as new evidence for a completed goal (same episode)", () => {
+      const dbPath = join(TEST_DB_DIR, "dedup-same-episode-higher-priority.db");
+      const { goalSystem, curiosity } = createCuriosityWithGoalSystem(dbPath);
+      const { episode, pattern, signals, snapshot } = baseInputs("pattern-same-episode");
+
+      const proposals1 = curiosity.evaluateAndPropose(episode, pattern, null, [], signals, snapshot);
+      expect(proposals1.length).toBeGreaterThan(0);
+      const goal = goalSystem.createFromProposal(proposals1[0]);
+      goalSystem.completeGoal(goal.id, episode.id);
+
+      const higherSignals = { ...signals, novelty: 0.95, predictionUncertainty: 0.95, predictionError: 0.9, knowledgeGap: 0.9, explorationOpportunity: 0.95 };
+      const proposals2 = curiosity.evaluateAndPropose(episode, pattern, null, [], higherSignals, { ...snapshot, signals: higherSignals });
+      expect(proposals2.length).toBe(0);
+
+      closeDb(dbPath, goalSystem, curiosity);
+    });
+
+    it("reconsiders an abandoned goal only with a new episode, not the same episode at higher priority", () => {
+      const dbPath = join(TEST_DB_DIR, "dedup-abandoned-new-episode.db");
+      const { goalSystem, curiosity } = createCuriosityWithGoalSystem(dbPath);
+      const { episode, pattern, signals, snapshot } = baseInputs("pattern-abandoned-new");
+
+      const proposals1 = curiosity.evaluateAndPropose(episode, pattern, null, [], signals, snapshot);
+      expect(proposals1.length).toBeGreaterThan(0);
+      const goal = goalSystem.createFromProposal(proposals1[0]);
+      goalSystem.abandonGoal(goal.id);
+
+      const higherSignals = { ...signals, novelty: 0.95, explorationOpportunity: 0.95 };
+      expect(curiosity.evaluateAndPropose(episode, pattern, null, [], higherSignals, { ...snapshot, signals: higherSignals }).length).toBe(0);
+
+      const newEpisode = { ...episode, id: episode.id + "-new" };
+      const proposals2 = curiosity.evaluateAndPropose(newEpisode, pattern, null, [], signals, { ...snapshot, sourceEpisodeId: newEpisode.id });
+      expect(proposals2.length).toBeGreaterThan(0);
+      expect(goalSystem.get(goal.id)?.status).toBe("abandoned");
+
+      closeDb(dbPath, goalSystem, curiosity);
+    });
+
+    it("does not suppress a different target because of a completed goal for another target", () => {
+      const dbPath = join(TEST_DB_DIR, "dedup-different-target.db");
+      const { goalSystem, curiosity } = createCuriosityWithGoalSystem(dbPath);
+      const { episode, pattern, signals, snapshot } = baseInputs("pattern-target-a");
+
+      const proposals1 = curiosity.evaluateAndPropose(episode, pattern, null, [], signals, snapshot);
+      expect(proposals1.length).toBeGreaterThan(0);
+      const goal = goalSystem.createFromProposal(proposals1[0]);
+      goalSystem.completeGoal(goal.id, episode.id);
+
+      const otherPattern = { id: "pattern-target-b", encounters: 1 } as any;
+      const proposals2 = curiosity.evaluateAndPropose(episode, otherPattern, null, [], signals, { ...snapshot, patternId: "pattern-target-b" });
       expect(proposals2.length).toBeGreaterThan(0);
 
       closeDb(dbPath, goalSystem, curiosity);
+    });
+
+    it("dedups a concept goal across restart when only the member pattern matches", () => {
+      const dbPath = join(TEST_DB_DIR, "dedup-concept-restart.db");
+      const episode = { id: "ep-concept-restart", timestamp: 1, modality: "visual" as any, observation: { id: "o", modality: "visual", features: [0.1], timestamp: 1, source: "t" }, patternId: "pattern-c1", attention: null, prediction: null, learning: null, source: "t", metadata: {} };
+      const pattern = { id: "pattern-c1", encounters: 1 } as any;
+      const concept = { id: "concept-restart", memberPatternIds: ["pattern-c1"] } as any;
+      const signals = { knowledgeGap: 0.7, novelty: 0.6, predictionUncertainty: 0.3, predictionError: 0.2, explorationOpportunity: 0.1, timestamp: 1 };
+      const snapshot = { signals, patternId: "pattern-c1", conceptId: "concept-restart", sourceEpisodeId: episode.id };
+
+      const { goalSystem, curiosity: first } = createCuriosityWithGoalSystem(dbPath);
+      const proposals1 = first.evaluateAndPropose(episode, pattern, concept, [], signals, snapshot);
+      const exploreProposal = proposals1.find((p) => p.type === "explore_concept");
+      expect(exploreProposal).toBeDefined();
+      const goal = goalSystem.createFromProposal(exploreProposal!);
+      goalSystem.completeGoal(goal.id, episode.id);
+      first.close?.();
+      goalSystem.close();
+
+      const { goalSystem: secondGoals, curiosity: second } = createCuriosityWithGoalSystem(dbPath);
+      const proposals2 = second.evaluateAndPropose(episode, pattern, concept, [], signals, snapshot);
+      expect(proposals2.length).toBe(0);
+
+      const newEpisode = { ...episode, id: "ep-concept-restart-new" };
+      const proposals3 = second.evaluateAndPropose(newEpisode, pattern, concept, [], signals, { ...snapshot, sourceEpisodeId: newEpisode.id });
+      expect(proposals3.length).toBeGreaterThan(0);
+
+      closeDb(dbPath, secondGoals, second);
     });
 
     it("does not endlessly recreate an abandoned goal with identical evidence", () => {

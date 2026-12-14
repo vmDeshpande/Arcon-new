@@ -1,4 +1,4 @@
-import type { Goal, CompletionCriteria, GoalStatus } from "./GoalSystem.js";
+import type { Goal, CompletionCriteria } from "./GoalSystem.js";
 import type { Episode } from "../../memory/EpisodicMemory.js";
 import type { SemanticKnowledge } from "../../memory/SemanticMemory.js";
 import type { PredictionResult } from "../prediction/PredictionSystem.js";

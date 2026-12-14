@@ -20,6 +20,9 @@ function runPy(type: string, payload: any): Promise<any> {
 }
 
 describe("TS-Python parity", () => {
+  // Each test spawns the Python worker process; under full-suite parallel
+  // load process startup alone can exceed the 5s default timeout. The
+  // timeout is raised for these spawn-bound tests only (not globally).
   it("frame features 440Hz", async () => {
     const n = 1024;
     const b = Buffer.alloc(n * 2);
@@ -35,7 +38,7 @@ describe("TS-Python parity", () => {
     for (let i = 0; i < ts.length; i++) {
       expect(Math.abs(ts[i] - py[i])).toBeLessThan(1e-9);
     }
-  });
+  }, 30_000);
 
   it("segmentation parity", async () => {
     const frames = Array.from({ length: 5 }, (_, i) => ({ features: new Array(18).fill(0.1), timestamp: i * 40, energy: 0.5 }));
@@ -54,5 +57,5 @@ describe("TS-Python parity", () => {
     if (tsEvents.length > 0) {
       expect(pyEvents[0].frameCount).toBe(tsEvents[0].frameCount);
     }
-  });
+  }, 30_000);
 });

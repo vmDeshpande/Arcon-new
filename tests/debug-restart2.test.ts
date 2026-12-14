@@ -42,7 +42,11 @@ it("debug restart2", () => {
   console.log("byTarget:", gs2.getGoalsByTarget("pattern-new-evidence").map(g => g.priority));
   const cs2 = new CuriositySystem({ databasePath: DB, goalSystem: gs2 });
   const newSignals = createMockMotivationSignals({ novelty: 0.9, explorationOpportunity: 0.9 });
-  const p2 = cs2.evaluateAndPropose(episode, pattern, null, [], newSignals, createMockMotivationSnapshot(newSignals, { conceptId: null }));
+  // Genuinely new evidence is a new episode; higher priority on the same
+  // episode alone must not recreate the completed goal.
+  expect(cs2.evaluateAndPropose(episode, pattern, null, [], newSignals, createMockMotivationSnapshot(newSignals, { conceptId: null })).length).toBe(0);
+  const newEpisode = createMockEpisode({ patternId: "pattern-new-evidence" });
+  const p2 = cs2.evaluateAndPropose(newEpisode, pattern, null, [], newSignals, createMockMotivationSnapshot(newSignals, { conceptId: null, sourceEpisodeId: newEpisode.id }));
   console.log("p2 length:", p2.length);
   expect(p2.length).toBeGreaterThan(0);
   gs2.close();

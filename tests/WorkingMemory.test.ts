@@ -6,6 +6,22 @@ import { tmpdir } from "node:os";
 import { WorkingMemory } from "../src/memory/WorkingMemory.js";
 import { Arcon } from "../src/core/Arcon.js";
 
+// Windows can hold the SQLite file briefly after close(); retry removal
+// instead of failing an otherwise-passing test on cleanup (EBUSY).
+function removeDirectoryWithRetry(directory: string): void {
+  for (let attempt = 0; attempt < 20; attempt++) {
+    try {
+      rmSync(directory, { recursive: true, force: true });
+      return;
+    } catch {
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
+    }
+  }
+  try {
+    rmSync(directory, { recursive: true, force: true });
+  } catch {}
+}
+
 function makeEntry(overrides: Partial<Parameters<WorkingMemory["add"]>[0]> = {}) {
   return {
     type: "observation" as const,
@@ -256,7 +272,7 @@ describe("Working Memory", () => {
 
         arcon.stop();
       } finally {
-        rmSync(dir, { recursive: true, force: true });
+        removeDirectoryWithRetry(dir);
       }
     });
 
@@ -277,14 +293,24 @@ describe("Working Memory", () => {
           source: "a1",
         });
 
-        expect(a1.workingMemory.getEntryCount()).toBe(1);
+        // a1's observation (and any M13 goal entries it generated) must not
+        // leak into a2's working memory.
         expect(a2.workingMemory.getEntryCount()).toBe(0);
+        const a1Observations = a1.workingMemory
+          .getByType("observation")
+          .filter((e) => e.sourceObservationId === "x");
+        expect(a1Observations.length).toBe(1);
+        expect(
+          a2.workingMemory
+            .getByType("observation")
+            .some((e) => e.sourceObservationId === "x"),
+        ).toBe(false);
 
         a1.stop();
         a2.stop();
       } finally {
-        rmSync(dir1, { recursive: true, force: true });
-        rmSync(dir2, { recursive: true, force: true });
+        removeDirectoryWithRetry(dir1);
+        removeDirectoryWithRetry(dir2);
       }
     });
 
@@ -310,7 +336,7 @@ describe("Working Memory", () => {
         expect(updatedCount).toBe(1);
         arcon.stop();
       } finally {
-        rmSync(dir, { recursive: true, force: true });
+        removeDirectoryWithRetry(dir);
       }
     });
   });

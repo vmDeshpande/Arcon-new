@@ -47,6 +47,15 @@ Working Beta (verified by tests):
   higher-level concepts by centroid proximity (RMS threshold 0.25);
   in-memory derived state reconstructed from persisted patterns on startup,
   exposed per-observation in WorkingMemory.
+- **Goals and intrinsic motivation (M13)** — five motivation signals
+  (novelty, prediction uncertainty, prediction error, knowledge gap,
+  exploration opportunity) are computed from Arcon's own cognitive state;
+  CuriositySystem proposes investigation goals, GoalSystem manages their
+  persisted lifecycle (proposed → active → paused/completed/abandoned),
+  and GoalEvaluator measures progress against later episodes. Goals are
+  deduplicated persistently by target and creating-episode evidence,
+  synchronized into Working Memory, and restored across restart. Each
+  pipeline stage is failure-isolated. No LLM or external AI is involved.
 - **Optional audio perception** — synthetic PCM feature extraction and
   acoustic event segmentation (no real microphone backend).
 - **Optional Python worker** — NDJSON feature extraction and segmentation
@@ -58,7 +67,7 @@ Working Beta (verified by tests):
 TypeScript owns the cognitive runtime and persistent cognitive state:
 
 - `src/core/` — Arcon lifecycle, event bus, types
-- `src/cognition/` — attention, concept formation, prediction, association, learning
+- `src/cognition/` — attention, concept formation, prediction, association, learning, motivation, goals
 - `src/memory/` — PatternStore (SQLite, sole database owner), WorkingMemory
   (active cognitive workspace / Global Workspace), EpisodicMemory (persistent
   experience history), SemanticMemory (evidence-backed candidate knowledge)
@@ -71,7 +80,7 @@ accesses the database. No pretrained LLM is used as the cognitive core.
 
 ## Cognitive processing pipeline
 
-Observation → Working Memory → Attention → ConceptFormation → Association → Prediction → Learning → PatternStore → EpisodicMemory → SemanticMemory
+Observation → Working Memory → Attention → ConceptFormation → Association → Prediction → Learning → PatternStore → EpisodicMemory → SemanticMemory → Motivation → Curiosity → GoalSystem → GoalEvaluator
 
 See `docs/COGNITIVE_ARCHITECTURE.md` for what each component currently does,
 and what is explicitly not implemented.
@@ -124,21 +133,26 @@ prediction updates. Python is disabled by default.
 npm test
 ```
 
-Verified result: 322 tests passing, 2 pre-existing Windows `EBUSY` cleanup
-flakes (`tests/Prediction.test.ts` and `tests/WorkingMemory.test.ts` — test
-logic passes; temporary directory removal races a SQLite file lock). See
-`docs/TESTING.md`.
+Verified result (final M13 audit run): 335 tests passing, 0 failing
+(324 baseline tests + 11 audit-added tests). Two earlier Windows `EBUSY`
+cleanup failures were found to mask primary errors (a missing
+`pattern_transitions` table creation in PatternStore and a stale
+pre-M13 Working Memory count assertion); both are fixed and test
+cleanup now retries directory removal. See `docs/TESTING.md`.
 
 ## Current Beta status
 
-**Beta 1–4 complete — READY WITH DOCUMENTED LIMITATIONS.**
+**Beta 1–4 complete — READY WITH DOCUMENTED LIMITATIONS. M13 (Goals and
+Intrinsic Motivation) implemented and audit-verified; see below.**
 
 Limitations:
 
-- Pre-existing Windows `EBUSY` cleanup issue.
 - Audio pipeline optional; no real microphone backend.
 - Python perception experimental; not fully benchmarked.
 - Full Python performance benchmarking incomplete.
+- Under heavy parallel load the full suite can occasionally exceed the
+  default 5s per-test timeout for the Python-spawning Parity test and the
+  150-goal capacity test; both pass individually and in final audit runs.
 
 See `docs/BETA_STATUS.md`.
 
@@ -148,7 +162,8 @@ See `docs/BETA_STATUS.md`.
 - No speech recognition or pretrained models.
 - Audio perception basic and synthetic only.
 - Python optional, experimental, not benchmarked end-to-end.
-- Windows `EBUSY` test-cleanup flake.
+- Intrinsic motivation (M13) is implemented as signal-driven goal
+  proposal/evaluation; it is not consciousness or human-like understanding.
 
 ## Documentation
 
@@ -166,8 +181,11 @@ See `docs/BETA_STATUS.md`.
 
 Research directions only, not planned commitments: uncertainty estimation,
 variable-order prediction, concept drift detection, hierarchical
-representations, intrinsic motivation. See `docs/RESEARCH.md`. All future
+representations. See `docs/RESEARCH.md`. All future
 work preserves cognitive independence: no pretrained LLM as cognitive core.
+Intrinsic motivation and goals are no longer future research — they are
+implemented (M13, above) — but they remain a minimum viable mechanism, not
+understanding.
 
 ## License
 

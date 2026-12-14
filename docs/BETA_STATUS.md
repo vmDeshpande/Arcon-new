@@ -259,17 +259,24 @@ A minimum viable Goals and Intrinsic Motivation architecture has been added as
 
 Tests:
 - `tests/MotivationSystem.test.ts` (10 unit tests)
-- `tests/CuriositySystem.test.ts` (18 unit tests — includes D1/D2 persistent
+- `tests/CuriositySystem.test.ts` (22 unit tests — includes D1/D2 persistent
   goal deduplication regression tests)
-- `tests/GoalSystem.test.ts` (19 unit tests)
+- `tests/GoalSystem.test.ts` (20 unit tests)
 - `tests/GoalEvaluator.test.ts` (26 unit tests — includes D3 idempotent
   evidence_count and D4 creation-episode-skip regression tests)
-- `tests/MotivationGoalsIntegration.test.ts` (9 integration tests)
-- `tests/FailureIsolation.test.ts` (7 tests — D6 independent failure
+- `tests/MotivationGoalsIntegration.test.ts` (10 integration tests)
+- `tests/FailureIsolation.test.ts` (12 tests — D6 independent failure
   isolation around each M13 pipeline stage)
 
-Verified result with Goals and Intrinsic Motivation: **322 tests passing, 2
-pre-existing Windows `EBUSY` cleanup flakes** (in `tests/Prediction.test.ts`
-and `tests/WorkingMemory.test.ts` — test logic passes; temporary directory
-removal races a SQLite file lock). Baseline before this milestone was 229
-passing with the identical single failure; no new failures were introduced.
+Verified result with Goals and Intrinsic Motivation: **335 tests passing,
+0 failing** in the final M13 audit run (324 baseline tests + 11 audit-added
+tests). At audit baseline the suite was 320 passing / 4 failing: two
+load-related 5s timeouts (Parity, goal-capacity — both pass individually)
+and two Windows `EBUSY` cleanup failures in `tests/Prediction.test.ts` and
+`tests/WorkingMemory.test.ts`. Audit investigation showed the EBUSY errors
+were thrown from `finally` cleanup and masked the primary failures: a
+missing `pattern_transitions` table creation in PatternStore (pre-M13) and
+a stale pre-M13 Working Memory entry-count assertion. Both primaries are
+fixed and cleanup now retries directory removal; the earlier claim that
+"test logic passes" for those two tests was incorrect. No M13 regression
+remains open; see `docs/TESTING.md`.

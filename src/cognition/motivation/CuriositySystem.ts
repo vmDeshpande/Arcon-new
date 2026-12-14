@@ -95,10 +95,11 @@ export class CuriositySystem {
 
     // D1/D2: persistent deduplication against GoalSystem history. A proposal
     // must not be recreated merely because Arcon restarted, and completed or
-    // abandoned goals must not be endlessly recreated. Genuinely new evidence
-    // (a strictly higher motivation priority than the prior terminal goal)
-    // can justify reconsideration.
-    if (this.isGoalAlreadyPursued(pattern, concept, priority)) {
+    // abandoned goals must not be endlessly recreated from the same evidence.
+    // Evidence identity is the episode that produced the proposal
+    // (Goal.evidenceEpisodeIds / Goal.createdFromEpisodeId); a higher
+    // computed priority alone is not new evidence.
+    if (this.isGoalAlreadyPursued(pattern, concept, episode)) {
       return newProposals;
     }
 
@@ -180,17 +181,28 @@ export class CuriositySystem {
 
   // D1/D2: consults persistent GoalSystem history as the source of truth.
   // Returns true when a proposal for the given target should be suppressed.
+  //
+  // Target identity matches on pattern id, concept id, target id, and the
+  // goal's related pattern/concept ids, so a goal created for a concept
+  // still dedups a later proposal that arrives with its member pattern
+  // (and vice versa).
+  //
+  // Evidence identity is episode-based: a terminal (completed/abandoned)
+  // goal suppresses re-proposal only when the current episode is already
+  // recorded evidence for that goal (its creating episode or any episode
+  // later recorded as progress evidence). A genuinely new episode is new
+  // evidence and allows reconsideration; whether a proposal is actually
+  // created is then decided by the normal signal thresholds above.
+  // Priority is deliberately not used as evidence novelty.
   private isGoalAlreadyPursued(
     pattern: StoredPattern | null,
     concept: Concept | null,
-    currentPriority: number,
+    episode: Episode,
   ): boolean {
     if (!this.goalSystem) return false;
+    if (!pattern && !concept) return false;
 
-    const targetId = pattern?.id ?? concept?.id;
-    if (!targetId) return false;
-
-    const existing = this.goalSystem.getGoalsByTarget(targetId);
+    const existing = this.goalSystem.getAll().filter((goal) => this.goalMatchesTarget(goal, pattern, concept));
     if (existing.length === 0) return false;
 
     // Any non-terminal goal for this target means an investigation is already
@@ -199,17 +211,34 @@ export class CuriositySystem {
       return true;
     }
 
-    // Only terminal (completed / abandoned) goals remain. Reconsideration is
-    // allowed only when genuinely new evidence materially changes the situation,
-    // defined here as a strictly higher motivation priority than the prior
-    // terminal goal for this target. Identical or lesser evidence is blocked.
     const terminal = existing.filter(
       (goal) => goal.status === "completed" || goal.status === "abandoned",
     );
     if (terminal.length === 0) return false;
 
-    const maxTerminalPriority = Math.max(...terminal.map((goal) => goal.priority));
-    return currentPriority <= maxTerminalPriority;
+    const episodeId = episode.id;
+    const sameEvidence = terminal.some(
+      (goal) =>
+        goal.createdFromEpisodeId === episodeId ||
+        goal.evidenceEpisodeIds.includes(episodeId),
+    );
+    return sameEvidence;
+  }
+
+  private goalMatchesTarget(
+    goal: { target: CuriosityTarget },
+    pattern: StoredPattern | null,
+    concept: Concept | null,
+  ): boolean {
+    if (pattern) {
+      if (goal.target.id === pattern.id) return true;
+      if (goal.target.relatedPatternIds.includes(pattern.id)) return true;
+    }
+    if (concept) {
+      if (goal.target.id === concept.id) return true;
+      if (goal.target.relatedConceptIds.includes(concept.id)) return true;
+    }
+    return false;
   }
 
   private createInvestigatePatternProposal(

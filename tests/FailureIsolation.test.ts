@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { rmSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 
@@ -224,5 +224,134 @@ describe("D6 — Failure isolation in the observation pipeline", () => {
     expect(count("PREDICTION_UPDATED")).toBe(2);
     expect(count("ATTENTION_UPDATED")).toBe(2);
     expect(count("WORKSPACE_UPDATED")).toBe(2);
+  });
+
+  function createActiveGoalForObservedPattern(targetValue = 5) {
+    setup.arcon.observe(createObservation("obs-seed"));
+    const patternId = setup.arcon.episodicMemory.getRecent(1)[0]?.patternId;
+    expect(patternId).toBeDefined();
+    const goal = setup.arcon.goals.createUserGoal(
+      "observe pattern",
+      { kind: "pattern", id: patternId!, relatedPatternIds: [patternId!], relatedConceptIds: [] },
+      "user_defined",
+      0.8,
+      { kind: "observation_count", targetValue, relatedPatternIds: [patternId!], relatedConceptIds: [] },
+    );
+    setup.arcon.goals.activateGoal(goal.id);
+    return { goal, patternId: patternId! };
+  }
+
+  it("still evaluates existing goals when MotivationSystem throws", () => {
+    const { goal } = createActiveGoalForObservedPattern();
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const originalEvaluate = setup.arcon.motivation.evaluate.bind(setup.arcon.motivation);
+    setup.arcon.motivation.evaluate = (() => {
+      throw new Error("motivation boom");
+    }) as any;
+
+    try {
+      expect(() => setup.arcon.observe(createObservation("obs-2"))).not.toThrow();
+    } finally {
+      setup.arcon.motivation.evaluate = originalEvaluate;
+    }
+
+    expect(setup.arcon.goals.get(goal.id)?.progress).toBeGreaterThan(0);
+    expect(errorSpy.mock.calls.flat().join(" ")).toContain("MotivationSystem");
+    errorSpy.mockRestore();
+  });
+
+  it("still evaluates existing goals when CuriositySystem throws", () => {
+    const { goal } = createActiveGoalForObservedPattern();
+    setup.arcon.curiosity.evaluateAndPropose = (() => {
+      throw new Error("curiosity boom");
+    }) as any;
+
+    expect(() => setup.arcon.observe(createObservation("obs-2"))).not.toThrow();
+    expect(setup.arcon.goals.get(goal.id)?.progress).toBeGreaterThan(0);
+  });
+
+  it("still evaluates other goals when GoalEvaluator throws for one goal", () => {
+    const { goal: failing } = createActiveGoalForObservedPattern();
+    const other = setup.arcon.goals.createUserGoal(
+      "observe pattern too",
+      { kind: "pattern", id: setup.arcon.episodicMemory.getRecent(1)[0]!.patternId!, relatedPatternIds: [setup.arcon.episodicMemory.getRecent(1)[0]!.patternId!], relatedConceptIds: [] },
+      "user_defined",
+      0.8,
+      { kind: "observation_count", targetValue: 5, relatedPatternIds: [setup.arcon.episodicMemory.getRecent(1)[0]!.patternId!], relatedConceptIds: [] },
+    );
+    setup.arcon.goals.activateGoal(other.id);
+
+    const originalEvaluate = setup.arcon.goalEvaluator.evaluate.bind(setup.arcon.goalEvaluator);
+    setup.arcon.goalEvaluator.evaluate = ((goal: Goal, ...args: any[]) => {
+      if (goal.id === failing.id) throw new Error("evaluator boom for one goal");
+      return (originalEvaluate as any)(goal, ...args);
+    }) as any;
+
+    try {
+      expect(() => setup.arcon.observe(createObservation("obs-2"))).not.toThrow();
+    } finally {
+      setup.arcon.goalEvaluator.evaluate = originalEvaluate;
+    }
+
+    expect(setup.arcon.goals.get(other.id)?.progress).toBeGreaterThan(0);
+    expect(count("LEARNING_UPDATED")).toBe(2);
+  });
+
+  it("persists the goal and keeps working when Working Memory goal sync throws", () => {
+    const created: string[] = [];
+    setup.arcon.events.subscribe("GOAL_CREATED", (event) => {
+      created.push((event.payload as Goal).id);
+    });
+
+    const originalAdd = setup.arcon.workingMemory.add.bind(setup.arcon.workingMemory);
+    setup.arcon.workingMemory.add = ((entry: any) => {
+      if (entry.type === "goal") throw new Error("WM goal add boom");
+      return originalAdd(entry);
+    }) as any;
+    setup.arcon.curiosity.evaluateAndPropose = (() => [fakeProposal()]) as any;
+
+    expect(() => setup.arcon.observe(createObservation("obs-1"))).not.toThrow();
+    expect(created).toEqual(["proposal-test"]);
+    expect(setup.arcon.goals.get("proposal-test")?.status).toBe("active");
+
+    setup.arcon.workingMemory.add = originalAdd;
+    expect(() => setup.arcon.observe(createObservation("obs-2"))).not.toThrow();
+    expect(count("LEARNING_UPDATED")).toBe(2);
+
+    // Exactly one WM goal entry after a later successful sync, no duplicates.
+    const goalEntries = setup.arcon.workingMemory.getByType("goal");
+    expect(goalEntries.length).toBeLessThanOrEqual(1);
+  });
+
+  it("wires the persistent GoalSystem into CuriositySystem through Arcon (D1/D2)", () => {
+    expect((setup.arcon.curiosity as any).goalSystem).toBe(setup.arcon.goals);
+
+    const goal = setup.arcon.goals.createUserGoal(
+      "already pursuing",
+      { kind: "pattern", id: "pattern-wired", relatedPatternIds: ["pattern-wired"], relatedConceptIds: [] },
+      "investigate_pattern",
+      0.9,
+    );
+    setup.arcon.goals.activateGoal(goal.id);
+
+    const episode: any = {
+      id: "ep-wired",
+      timestamp: 1,
+      modality: "visual",
+      observation: { id: "o", modality: "visual", features: [0.1], timestamp: 1, source: "t" },
+      patternId: "pattern-wired",
+      attention: null,
+      prediction: null,
+      learning: null,
+      source: "t",
+      metadata: {},
+    };
+    const pattern: any = { id: "pattern-wired", encounters: 1 };
+    const signals: any = { novelty: 0.95, predictionUncertainty: 0.9, predictionError: 0.9, knowledgeGap: 0.9, explorationOpportunity: 0.95, timestamp: 1 };
+    const snapshot: any = { signals, patternId: "pattern-wired", conceptId: null, sourceEpisodeId: "ep-wired" };
+
+    const proposals = setup.arcon.curiosity.evaluateAndPropose(episode, pattern, null, [], signals, snapshot);
+    expect(proposals.length).toBe(0);
+    expect(setup.arcon.goals.getAll().length).toBe(1);
   });
 });

@@ -25,8 +25,8 @@ import type { Concept } from "../cognition/concept-formation/ConceptFormation.js
 import type { PredictionResult } from "../cognition/prediction/PredictionSystem.js";
 import type { LearningObservation } from "../cognition/learning/LearningEngine.js";
 import type { MotivationSignals, MotivationSnapshot } from "../cognition/motivation/MotivationSystem.js";
-import type { CuriosityProposal } from "../cognition/motivation/CuriositySystem.js";
-import type { Goal, GoalStatus } from "../cognition/goals/GoalSystem.js";
+import type { CuriosityProposal, GoalStatus } from "../cognition/motivation/CuriositySystem.js";
+import type { Goal } from "../cognition/goals/GoalSystem.js";
 
 export class Arcon {
   readonly events = new EventBus();
@@ -102,28 +102,18 @@ export class Arcon {
 
     this.consolidationEngine = createConsolidationEngine(this.memoryConsolidation);
 
-    this.motivation = new MotivationSystem({
-      patternStore: this.patternStore,
-      episodicMemory: this.episodicMemory,
-      semanticMemory: this.semanticMemory,
-      predictionSystem: this.prediction,
-      conceptFormation: this.conceptFormation,
-    });
+    this.motivation = new MotivationSystem({});
 
-    this.curiosity = new CuriositySystem({
-      motivationSystem: this.motivation,
-      patternStore: this.patternStore,
-      episodicMemory: this.episodicMemory,
-      semanticMemory: this.semanticMemory,
-      predictionSystem: this.prediction,
-      conceptFormation: this.conceptFormation,
-      databasePath: options?.databasePath ?? "data/arcon.db",
-      goalSystem: this.goals,
-    });
-
+    // GoalSystem must be constructed before CuriositySystem so the
+    // persistent GoalSystem reference is actually assigned when
+    // CuriositySystem captures it (D1/D2 persistent deduplication).
     this.goals = new GoalSystem({
       databasePath: options?.databasePath ?? "data/arcon.db",
       onGoalUpdated: (goal) => this.syncGoalToWorkingMemory(goal),
+    });
+
+    this.curiosity = new CuriositySystem({
+      goalSystem: this.goals,
     });
 
     this.goalEvaluator = new GoalEvaluator();
@@ -559,8 +549,6 @@ export class Arcon {
       () => this.semanticMemory?.close(),
       () => this.conceptFormation.close(),
       () => this.memoryConsolidation.close(),
-      () => this.motivation?.close?.(),
-      () => this.curiosity?.close?.(),
       () => this.goals?.close?.(),
     ]) {
       try {

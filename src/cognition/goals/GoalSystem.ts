@@ -339,8 +339,13 @@ export class GoalSystem {
       metadata: {},
     };
 
-    this.persistGoal(goal);
     this.memoryGoals.set(goal.id, goal);
+    try {
+      this.persistGoal(goal);
+    } catch (error) {
+      this.memoryGoals.delete(goal.id);
+      throw error;
+    }
     return goal;
   }
 
@@ -439,15 +444,19 @@ export class GoalSystem {
       metadata,
     };
 
-    this.persistGoal(goal);
     this.memoryGoals.set(goal.id, goal);
+    try {
+      this.persistGoal(goal);
+    } catch (error) {
+      this.memoryGoals.delete(goal.id);
+      throw error;
+    }
     return goal;
   }
 
   private persistGoal(goal: Goal): void {
     const row = this.serializeGoal(goal);
-    this.db
-      .prepare(`
+    const upsert = this.db.prepare(`
         INSERT INTO ${GOALS_TABLE} (
           id, type, description, target_kind, target_id,
           target_related_pattern_ids, target_related_concept_ids,
@@ -490,44 +499,49 @@ export class GoalSystem {
           updated_at = excluded.updated_at,
           completed_at = excluded.completed_at,
           metadata = excluded.metadata
-      `,
-      )
-      .run(row);
+      `);
 
-    this.onGoalUpdated?.(goal);
+    // D7: the goal upsert and any capacity deletions commit together. If a
+    // deletion fails, the whole transaction rolls back (including the
+    // upsert), so the database never diverges from in-memory state; callers
+    // roll back their in-memory change when this throws. In-memory eviction
+    // and the Working Memory callback happen only after commit.
+    let evictedIds: string[] = [];
+    const run = this.db.transaction(() => {
+      upsert.run(row);
+      evictedIds = this.deleteOverCapacity();
+    });
+    try {
+      run();
+    } catch (error) {
+      console.error("GoalSystem persistence failed; database and memory left unchanged:", error);
+      throw error;
+    }
 
-    this.enforceCapacity();
+    for (const id of evictedIds) {
+      this.memoryGoals.delete(id);
+    }
+
+    if (this.memoryGoals.has(goal.id)) {
+      this.onGoalUpdated?.(goal);
+    }
   }
 
-  private enforceCapacity(): void {
+  private deleteOverCapacity(): string[] {
     const count = this.getEntryCount();
-    if (count <= this.maxGoals) return;
+    if (count <= this.maxGoals) return [];
 
     const toRemove = count - this.maxGoals;
     const removable = this.getGoalsByStatus(["completed", "abandoned"])
       .sort((a, b) => a.updatedAt - b.updatedAt)
       .slice(0, toRemove);
-    if (removable.length === 0) return;
+    if (removable.length === 0) return [];
 
     const ids = removable.map((goal) => goal.id);
-    const deleteGoals = this.db.transaction((goalIds: string[]) => {
-      for (const id of goalIds) {
-        this.db.prepare(`DELETE FROM ${GOALS_TABLE} WHERE id = ?`).run(id);
-      }
-    });
-
-    try {
-      deleteGoals(ids);
-    } catch (error) {
-      // Persistence failed: leave in-memory state untouched and surface the error.
-      console.error("GoalSystem capacity enforcement failed to persist deletions:", error);
-      throw error;
+    for (const id of ids) {
+      this.db.prepare(`DELETE FROM ${GOALS_TABLE} WHERE id = ?`).run(id);
     }
-
-    // Only delete from memory after the database deletions are committed.
-    for (const goal of removable) {
-      this.memoryGoals.delete(goal.id);
-    }
+    return ids;
   }
 
   get(id: string): Goal | null {
@@ -553,6 +567,8 @@ export class GoalSystem {
   updateGoal(id: string, updates: Partial<Pick<Goal, "description" | "priority" | "metadata" | "status" | "progress">>): Goal | null {
     const goal = this.memoryGoals.get(id);
     if (!goal) return null;
+
+    const snapshot = structuredClone(goal);
 
     if (updates.status !== undefined) {
       if (!this.isValidTransition(goal.status, updates.status)) {
@@ -580,8 +596,13 @@ export class GoalSystem {
     }
 
     goal.updatedAt = this.now();
-    this.persistGoal(goal);
-    return goal;
+    try {
+      this.persistGoal(goal);
+    } catch (error) {
+      this.memoryGoals.set(id, snapshot);
+      throw error;
+    }
+    return this.memoryGoals.get(id) ?? goal;
   }
 
   updateProgress(
@@ -596,6 +617,8 @@ export class GoalSystem {
     if (goal.status !== "active" && goal.status !== "paused") {
       return null;
     }
+
+    const snapshot = structuredClone(goal);
 
     goal.progress = Math.max(0, Math.min(1, progress));
     goal.completionCriteria.currentValue = Math.max(
@@ -623,8 +646,13 @@ export class GoalSystem {
     }
 
     goal.updatedAt = this.now();
-    this.persistGoal(goal);
-    return goal;
+    try {
+      this.persistGoal(goal);
+    } catch (error) {
+      this.memoryGoals.set(id, snapshot);
+      throw error;
+    }
+    return this.memoryGoals.get(id) ?? goal;
   }
 
   completeGoal(id: string, evidenceEpisodeId?: string): Goal | null {

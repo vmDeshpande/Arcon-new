@@ -3,6 +3,22 @@ import { PredictionSystem } from "../src/cognition/prediction/PredictionSystem.j
 import { PatternStore } from "../src/memory/PatternStore.js";
 import { rmSync } from "node:fs";
 
+// Windows can hold the SQLite file briefly after close(); retry removal
+// instead of failing an otherwise-passing test on cleanup (EBUSY).
+function removeDirectoryWithRetry(directory: string): void {
+  for (let attempt = 0; attempt < 20; attempt++) {
+    try {
+      rmSync(directory, { recursive: true, force: true });
+      return;
+    } catch {
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
+    }
+  }
+  try {
+    rmSync(directory, { recursive: true, force: true });
+  } catch {}
+}
+
 describe("Arcon prediction system", () => {
   it("should learn a repeating transition", () => {
     const prediction = new PredictionSystem();
@@ -84,7 +100,7 @@ describe("Arcon prediction system", () => {
       }
     } finally {
       // The test directory can be removed after closing both stores.
-      rmSync(directory, { recursive: true, force: true });
+      removeDirectoryWithRetry(directory);
     }
   });
 });

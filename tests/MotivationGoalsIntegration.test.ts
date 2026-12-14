@@ -68,12 +68,68 @@ describe("Motivation and Goals Integration", () => {
   });
 
   it("tracks goals in working memory", () => {
-    const obs1 = createObservation("obs-1", "visual", [0.1, 0.2, 0.3]);
-    setup.arcon.observe(obs1);
+    const target = {
+      kind: "pattern" as const,
+      id: "pattern-wm",
+      relatedPatternIds: ["pattern-wm"],
+      relatedConceptIds: [],
+    };
+    const goal = setup.arcon.goals.createUserGoal(
+      "wm tracked goal",
+      target,
+      "user_defined",
+      0.8,
+      { kind: "custom", targetValue: 2, relatedPatternIds: ["pattern-wm"], relatedConceptIds: [] },
+    );
 
-    const wmEntries = setup.arcon.workingMemory.getAll();
-    const goalEntries = wmEntries.filter((e) => e.type === "goal");
-    // May or may not have goals depending on motivation signals
+    const goalEntriesAfterCreate = setup.arcon.workingMemory.getByType("goal");
+    expect(goalEntriesAfterCreate.length).toBe(1);
+    expect((goalEntriesAfterCreate[0]!.content as any).goalId).toBe(goal.id);
+
+    setup.arcon.goals.activateGoal(goal.id);
+    setup.arcon.goals.updateProgress(goal.id, 0.5);
+    const goalEntriesAfterProgress = setup.arcon.workingMemory.getByType("goal");
+    expect(goalEntriesAfterProgress.length).toBe(1);
+    expect((goalEntriesAfterProgress[0]!.content as any).progress).toBe(0.5);
+
+    setup.arcon.goals.completeGoal(goal.id);
+    const goalEntriesAfterComplete = setup.arcon.workingMemory.getByType("goal");
+    expect(goalEntriesAfterComplete.length).toBe(1);
+    expect((goalEntriesAfterComplete[0]!.content as any).status).toBe("completed");
+  });
+
+  it("restores active and paused goals into Working Memory after restart (D5)", () => {
+    const target = {
+      kind: "pattern" as const,
+      id: "pattern-wm-restart",
+      relatedPatternIds: ["pattern-wm-restart"],
+      relatedConceptIds: [],
+    };
+    const goal = setup.arcon.goals.createUserGoal("restart wm goal", target, "user_defined", 0.8);
+    setup.arcon.goals.activateGoal(goal.id);
+    setup.arcon.stop();
+
+    const arcon2 = new Arcon({ databasePath: setup.dbPath });
+    arcon2.start();
+    let entries = arcon2.workingMemory.getByType("goal");
+    expect(entries.length).toBe(1);
+    expect((entries[0]!.content as any).goalId).toBe(goal.id);
+    expect((entries[0]!.content as any).status).toBe("active");
+
+    arcon2.goals.pauseGoal(goal.id);
+    arcon2.stop();
+
+    const arcon3 = new Arcon({ databasePath: setup.dbPath });
+    arcon3.start();
+    entries = arcon3.workingMemory.getByType("goal");
+    expect(entries.length).toBe(1);
+    expect((entries[0]!.content as any).status).toBe("paused");
+
+    // Repeated synchronization must not create duplicates.
+    arcon3.goals.activateGoal(goal.id);
+    arcon3.goals.pauseGoal(goal.id);
+    expect(arcon3.workingMemory.getByType("goal").length).toBe(1);
+    arcon3.stop();
   });
 
   it("computes motivation signals for each observation", () => {
@@ -252,5 +308,8 @@ describe("Motivation and Goals Integration", () => {
 
     limitedArcon.stop();
     try { rmSync(join(TEST_DB_DIR, "limited.db"), { force: true }); } catch {}
-  });
+    // 150 goals × create/activate/complete persistence exceeds the 5s
+    // default only under full-suite parallel load; scoped timeout for
+    // this test only (passes individually in ~3s).
+  }, 30_000);
 });

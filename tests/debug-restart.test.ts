@@ -41,7 +41,11 @@ it("debug restart dedup", () => {
   const cs2 = new CuriositySystem({ databasePath: DB, goalSystem: gs2 });
   const newSignals = { novelty: 0.9, predictionUncertainty: 0.3, predictionError: 0.2, knowledgeGap: 0.4, explorationOpportunity: 0.9, timestamp: 1 };
   const snapshot2 = { signals: newSignals, patternId: "pattern-new-evidence", conceptId: null, sourceEpisodeId: "ep-2" };
-  const p2 = cs2.evaluateAndPropose(episode, pattern, null, [], newSignals, snapshot2);
+  // Genuinely new evidence is a new episode; higher priority on the same
+  // episode alone must not recreate the completed goal.
+  expect(cs2.evaluateAndPropose(episode, pattern, null, [], newSignals, snapshot2).length).toBe(0);
+  const newEpisode = { ...episode, id: "ep-2" };
+  const p2 = cs2.evaluateAndPropose(newEpisode, pattern, null, [], newSignals, snapshot2);
   console.log("p2 length:", p2.length);
   expect(p2.length).toBeGreaterThan(0);
   gs2.close();

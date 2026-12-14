@@ -340,12 +340,17 @@ Deduplication prevents repeated proposals for the same target within a time
 window (default 1 hour). Maximum active proposals are capped (default 10).
 
 **Persistent deduplication (D1/D2):** `CuriositySystem.isGoalAlreadyPursued()`
-consults `GoalSystem.getGoalsByTarget()` as the persistent source of truth. A
+consults the persistent `GoalSystem` history as the source of truth (Arcon
+constructs `GoalSystem` before `CuriositySystem` and passes it in). A
 proposal is suppressed when any non-terminal (proposed/active/paused) goal
-already exists for the same target, regardless of goal type. Only terminal
-(completed/abandoned) goals remain; they block re-proposal unless the current
-motivation priority is strictly higher than the prior terminal goal's priority
-(genuinely new evidence can reconsider a completed goal).
+already exists for the same target — matched by pattern id, concept id,
+target id, or related pattern/concept ids — regardless of goal type.
+Terminal (completed/abandoned) goals suppress re-proposal only for the
+*same evidence*: evidence identity is episode-based
+(`createdFromEpisodeId` / `evidenceEpisodeIds`), so reprocessing the same
+episode is blocked even at higher computed priority (priority alone is not
+new evidence), while a genuinely new episode may be reconsidered, subject
+to the normal signal thresholds. Terminal goals remain in history.
 
 ### 12.3 Goal System (`src/cognition/goals/GoalSystem.ts`)
 
@@ -359,9 +364,11 @@ The GoalSystem manages the full lifecycle of goals:
   criteria, evidence episode IDs, motivation snapshot, `evidenceKnowledgeIds`,
   `createdFromEpisodeId`). Schema migrations add missing columns on load.
 - **Capacity**: maximum goals (default 100) enforced by removing oldest
-  completed/abandoned goals first (**D7 — atomic**: database deletions run in
-  a SQL transaction first; if the transaction fails, an error is thrown before
-  any in-memory deletion, so memory and DB stay consistent).
+  completed/abandoned goals first (**D7 — atomic**: the goal upsert and any
+  capacity deletions run in a single SQL transaction; if a deletion fails
+  the transaction rolls back and the caller's in-memory change is rolled
+  back too, so database and memory stay consistent; in-memory eviction
+  happens only after commit).
 - Active goals are also added to Working Memory as `type: "goal"` entries for
   cognitive access (**D5**: `syncGoalToWorkingMemory()` is invoked on
   `onGoalUpdated`; on restart, active and paused goals are reconstructed into

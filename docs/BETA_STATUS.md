@@ -1,5 +1,18 @@
 # Beta Status
 
+## Current status (post-M14c-A, roadmap v2)
+
+**M1–M13, M14a, M14b, and M14c-A complete. Next milestone: M14c-B** (temporal
+evidence adapter). Authoritative direction:
+`docs/ARCON_CORE_PRINCIPLE_v2.md` + `docs/ARCON_ROADMAP_v2.md` — pretrained
+foundation model (`Qwen/Qwen3-1.7B-Base`, Base checkpoint) + Arcon-specific
+fine-tuning + independent cognitive architecture. The language model is
+**planned only** (LLM-0 validation pending): not downloaded, fine-tuned, or
+integrated, and no identity/capabilities are claimed for it. See
+`docs/MODEL_DEVELOPMENT.md`. Historical milestone sections below retain their
+as-delivered wording (e.g. M14b "no LLM/SLM or pretrained anything" describes
+M14b itself); the v2 direction does not retroactively change them.
+
 ## Status
 
 **Beta 1–4 complete.**
@@ -280,3 +293,140 @@ a stale pre-M13 Working Memory entry-count assertion. Both primaries are
 fixed and cleanup now retries directory removal; the earlier claim that
 "test logic passes" for those two tests was incorrect. No M13 regression
 remains open; see `docs/TESTING.md`.
+
+## Milestone 14a — Evidence Retrieval & Reasoning Engine (implemented)
+
+A read-only reasoning foundation has been added as
+`src/cognition/reasoning/` (`types.ts`, `EvidenceRetriever.ts`,
+`ReasoningEngine.ts`, `index.ts`), not yet wired into `Arcon.observe()`.
+
+- **EvidenceRetriever**: bounded (default 20/20/20/10/20/20 per source,
+  validated), relevance-seeded retrieval from EpisodicMemory,
+  SemanticMemory, PatternStore, ConceptFormation, MemoryConsolidation,
+  WorkingMemory and GoalSystem via their existing APIs, producing an
+  `EvidenceBundle` with per-item provenance references, per-source status,
+  and limitations. A missing/failing source is logged and recorded; it does
+  not block other sources or fabricate knowledge.
+- **ReasoningEngine**: six deterministic operations with evidence-traced
+  conclusions — relationship traversal (depth-capped, cycle-safe), evidence
+  comparison (no equivalence claim from recorded-field matches), similar
+  patterns (ConceptFormation RMS distance/threshold reused), conservative
+  contradiction identification (branching successors are not contradictions
+  unless a predicate is declared functional), ordinal evidence-strength
+  assessment over distinct episode counts (not a probability), and sequence
+  projection via a new read-only `PredictionSystem.predictNext()` (live
+  prediction state is never mutated by reasoning).
+- No LLM/SLM, embeddings, vector store, network, shell, or filesystem use.
+  DecisionSystem and OutcomeEvaluator were delivered in M14b (below); a
+  future Arcon-trained language model may consume structured results but will
+  not be the authority for memory or conclusions.
+
+Tests:
+
+- `tests/EvidenceRetriever.test.ts` (19 tests — per-source retrieval,
+  limits, dedup, provenance, determinism, missing sources/goals/episodes,
+  failure isolation, goal/episode seeding order, goal-evidence priority,
+  lookup/expansion failure handling, request-id validation)
+- `tests/ReasoningEngine.test.ts` (23 tests — all six operations, depth/
+  cycle limits, conservative contradictions, insufficient evidence,
+  projection non-mutation, traceability, equivalent-edge deduplication,
+  discriminated conclusion-detail narrowing, input validation)
+
+Verified result with M14a after audit remediation: **377 tests passing,
+0 failing** (335 baseline + 42 M14a/remediation tests). Remediation fixed
+goal/episode-first retrieval seeding, merged equivalent relationship edges
+from multiple sources into single conclusions, replaced untyped conclusion
+details with a discriminated union keyed by `kind`, prioritised goal-recorded
+semantic evidence, hardened episode/concept-expansion failure handling, and
+added consistent request/engine input validation. `npx tsc --noEmit` still
+fails repo-wide on the pre-existing configuration class (638 errors);
+M14a sources add no semantic type errors. See `docs/TESTING.md`.
+
+## Milestone 14b — Decision System & Outcome Evaluator (implemented)
+
+A minimum-sufficient internal decision-and-evaluation layer has been added as
+`src/cognition/decision/` (`types.ts`, `DecisionSystem.ts`,
+`OutcomeEvaluator.ts`, `index.ts`), consuming M14a bundles/results and
+**not** yet wired into `Arcon.observe()` (M14c owns runtime integration). It
+performs no external action: no shell, filesystem, network, API, scheduling,
+planning, or autonomous execution, and no LLM/SLM or pretrained anything.
+
+- **DecisionSystem**: generates evidence-bound internal candidates
+  (`focus_attention`, `retrieve_memory`, `investigate_relationship`,
+  `investigate_uncertainty`, `gather_evidence`, `propose_subgoal`,
+  `await_evidence` fallback) with per-type payloads and full provenance
+  (Decision → Candidate → ReasoningResult → EvidenceBundle → memory refs).
+  Transparent deterministic scoring
+  (`0.35·goalRelevance + 0.30·evidenceSupport + 0.20·reasoningStrength +
+  0.15·uncertaintyValue − 0.35·contradictionPenalty − 0.15·cognitiveCost`,
+  clamped [0,1]; a ranking heuristic, not a probability), contradiction
+  penalties plus a hard block on `propose_subgoal` under unresolved
+  contradiction, a zero-evidence score cap, and `await_evidence` whenever no
+  candidate clears the minimum utility. Deduplication fingerprints
+  (goal, action, target, distinct evidence set) in a bounded in-memory
+  history (default 100); no persistence was added in M14b.
+- **OutcomeEvaluator**: compares predictions only against later observed
+  episodes (original episodes excluded, duplicates removed, exact preceding
+  context required), producing `success` / `partial_success` / `failure` /
+  `inconclusive` / `awaiting_evidence` / `not_applicable` with matched and
+  contradicting episode provenance. Missing evidence is awaiting, never
+  failure; goal progress delta is reported separately and never implies
+  causation; feedback is deterministic per decision+candidate+later-evidence
+  identity and modifies no cognitive store. No automatic learning update.
+
+Tests:
+
+- `tests/DecisionSystem.test.ts` (29 tests — generation from every M14a
+  conclusion kind, provenance, deterministic scoring/tie-breaking and golden
+  score arithmetic, goal relevance incl. completed goals, contradiction
+  safeguards incl. contested-target focus blocking, candidate merging,
+  payload-distinct identity, insufficient-evidence fallback, duplicate
+  prevention and new-evidence reconsideration, seeded/bounded history,
+  `maxCandidates` consistency, validation, immutability,
+  no-external-execution vocabulary)
+- `tests/OutcomeEvaluator.test.ts` (49 tests — matched/contradicted/partial
+  predictions, missing/insufficient context, temporal eligibility cutoff,
+  sequence continuity incl. two-step contexts, decision/reasoning/bundle
+  cross-binding, original-episode exclusion, no self-comparison, duplicate
+  episodes, goal-progress separation/identity and non-causality,
+  repeated-evaluation determinism, new-evidence re-evaluation, missing
+  prediction, relationship support, inconclusive/not-applicable, validation)
+
+Verified result with M14b after independent-audit remediation: **455 tests
+passing, 0 failing** (31 files; 377 baseline + 78 M14b tests).
+Remediation hardened OutcomeEvaluator with an explicit temporal eligibility
+cutoff (strictly-greater observation timestamps only; default
+`decision.createdAt`, with `evaluationCutoff` able to move it later but never
+earlier than the decision),
+caller-declared episode continuity (`contiguous`/`filtered`/`unknown` —
+prediction matching is conclusive only for contiguous sequences), and strict
+decision↔reasoning↔bundle↔prediction cross-binding with original-bundle
+reference resolution. DecisionSystem candidate identity now includes every
+meaning-changing payload field, `focus_attention` on a directly
+disputed/contradicted pattern is blocked alongside `propose_subgoal`, and
+`deferredCandidates` only references returned candidates. `npx tsc --noEmit`
+reports 673 pre-existing
+configuration-class errors repo-wide (TS1295/TS1287 and related strict-mode
+debt in untouched modules) and **zero semantic errors in M14b sources/tests**
+outside that config class; the project typecheck does not pass and unrelated
+TS debt was not fixed. See `docs/TESTING.md`.
+
+Explicitly not implemented in M14b (as delivered): `Arcon.observe()` integration, scheduling,
+action execution of any kind, persistence of decisions/outcomes, automatic
+learning from feedback, multi-step planning, and any language model.
+(M14c-A subsequently added the first `Arcon.observe()` integration,
+marker-only; the language-model items remain future LLM-0–LLM-3 work.)
+
+Implemented in M14c-A: the first runtime integration of M14a/M14b into
+`Arcon.observe()` via `CognitiveRuntimeAdapter` (`src/cognition/runtime/`),
+invoked after the existing goal lifecycle. It generates decisions from
+bounded evidence + reasoning, records each selected intention as a
+marker-only WorkingMemory `cognitive_result` entry, and publishes
+`DECISION_MADE`, with per-substage failure isolation. Arcon does **not**
+execute intentions, create goals from decisions, track pending decisions,
+or evaluate outcomes at runtime; those remain later M14c phases. Verified:
+24 new M14c-A tests passing plus 132 M14a/M14b/FailureIsolation regression
+tests; `npx tsc --noEmit --skipLibCheck` reports 701 pre-existing
+configuration-class errors repo-wide and zero semantic errors in M14c-A
+sources/tests (full-suite re-run deferred because it rewrites tracked
+test database artifacts; see `docs/TESTING.md`).

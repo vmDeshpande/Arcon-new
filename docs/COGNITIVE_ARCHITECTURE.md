@@ -1,22 +1,34 @@
 # Cognitive Architecture
 
-The implemented cognitive loop:
+Direction (v2): **pretrained foundation model + Arcon-specific fine-tuning +
+independent cognitive architecture.** Selected candidate
+`Qwen/Qwen3-1.7B-Base` (Base, not instruct/chat) is planned for the language
+layer only, subject to LLM-0 validation; it is not implemented or integrated.
+Arcon remains architecturally and cognitively independent, not
+pretrained-weight independent. See `docs/ARCON_CORE_PRINCIPLE_v2.md`,
+`docs/ARCON_ROADMAP_v2.md`, `docs/MODEL_DEVELOPMENT.md`.
+
+Implemented cognitive loop (M1–M14c-A):
 
 ```
-Observation → Working Memory → Attention → ConceptFormation → Association → Prediction → Learning → PatternStore → EpisodicMemory → SemanticMemory → MemoryConsolidation
+Observation → Working Memory → Attention → ConceptFormation → Association → Prediction → Learning → PatternStore → EpisodicMemory → SemanticMemory → MemoryConsolidation (explicit) → Motivation → Curiosity → GoalSystem → GoalEvaluator → CognitiveRuntimeAdapter (M14c-A: EvidenceRetriever → ReasoningEngine → DecisionSystem marker)
 ```
 
 Each step runs on every observation received by the Arcon runtime
-(`src/core/Arcon.ts:65`), except MemoryConsolidation which is explicitly
-triggered via `arcon.consolidateMemories()`.
+(`src/core/Arcon.ts`), except MemoryConsolidation which is explicitly
+triggered via `arcon.consolidateMemories()`. M14c-A is marker-only: no
+intention execution, goal creation from decisions, pending-decision
+tracking, or runtime outcome evaluation yet (M14c-B–M14c-F).
 
 ## 1. Observation
 
 An `Observation` (`src/core/types.ts`) carries an id, a sensory modality
 (`audio` | `vision` | `other`), a timestamp, numeric feature values and a
 source string. Features are observations, not semantic meanings. Arcon does
-not perform speech recognition, vision understanding, or any pretrained model
-inference.
+not currently perform speech recognition or vision understanding, and no
+pretrained model inference is integrated in the current runtime. A future
+adapted foundation model (LLM-1/LLM-2) would handle language interpretation
+and proposals only, under Cognition Engine validation — see the v2 documents.
 
 ## 2. Working Memory / Global Workspace (`src/memory/WorkingMemory.ts`)
 
@@ -429,6 +441,21 @@ Prediction → Learning → PatternStore → EpisodicMemory → SemanticMemory �
 MemoryConsolidation → Motivation → Curiosity → GoalSystem → GoalEvaluator
 ```
 
+### 12.6 Evidence Retrieval and Reasoning — M14a (`src/cognition/reasoning/`)
+
+M14a is a read-only reasoning layer over existing memory. It does not own or modify EpisodicMemory, SemanticMemory, PatternStore, ConceptFormation, MemoryConsolidation, WorkingMemory, or goals. At M14a delivery it was not invoked from the observation pipeline; M14c-A now invokes it via `CognitiveRuntimeAdapter` after the goal lifecycle.
+
+- **EvidenceRetriever** gathers a bounded `EvidenceBundle` seeded by a goal's target, a current episode, and/or explicit pattern/concept/entry ids (one bounded expansion via concepts containing seeded patterns). Defaults are 20/20/20/10/20/20 items per source, configurable and validated. Every item keeps an `EvidenceReference {source, sourceId, retrievedAt}`; per-source status (`ok`/`unavailable`/`error`/`not_found`) and limitations are recorded in the bundle. A failing or absent source is logged with its source name and does not block other sources. Retrieval is relationship-based only — no embeddings, and relationship matching is not semantic understanding. Known API limits: SemanticMemory has no `getByObject` query (relevance is by subject and by a goal's recorded knowledge ids), and PatternStore has no bounded list query, so `loadAll()` is not used.
+- **ReasoningEngine** performs six deterministic operations — relationship traversal (depth-capped, cycle-safe BFS over semantic and consolidated sequence edges), evidence comparison (shared/differing recorded fields; no equivalence claim from id/timestamp matches), similar-pattern identification (ConceptFormation RMS centroid distance and threshold, modality/dimension checked), conservative contradiction identification (multiple successors are branching unless a predicate is declared functional; disputed/internal conflicts are flagged with provenance), evidence-strength assessment (ordinal insufficient→strong over distinct episode counts, never a calibrated probability, repeated processing of one episode counted once), and sequence projection (read-only `PredictionSystem.predictNext()` over learned transitions, labelled as prediction rather than fact, with an explicit unavailable result when no transitions exist). Every conclusion carries the `EvidenceReference`s that support it; conclusions without evidence are reported as insufficient/unavailable, not as knowledge. Equivalent edges from different sources (same from/predicate/to) merge into a single conclusion with all references, and conclusion details are typed per `kind` — prediction conclusions are structurally barred from carrying fact fields (`isObservedFact: false`).
+- **Not in M14a:** multi-step planning and any language model. A future Arcon-adapted foundation model (selected candidate `Qwen/Qwen3-1.7B-Base`, LLM-1/LLM-2) may read `ReasoningResult`s and evidence references to communicate conclusions and propose plans/tools, but reasoning authority stays with these deterministic mechanisms and the memory systems behind them.
+
+### 12.7 Decision System and Outcome Evaluator — M14b (`src/cognition/decision/`)
+
+M14b builds on M14a results without owning or modifying any memory, and is not yet invoked from `Arcon.observe()` (M14c owns runtime integration). It executes nothing externally and uses no LLM/SLM, embeddings, network, shell, or filesystem.
+
+- **DecisionSystem** selects an internal cognitive intention (`focus_attention`, `retrieve_memory`, `investigate_relationship`, `investigate_uncertainty`, `gather_evidence`, `propose_subgoal`, or the `await_evidence` fallback) from evidence-bound candidates generated per M14a conclusion kind, preserving Decision → Candidate → ReasoningResult → EvidenceBundle → memory-reference provenance. Scoring is the documented deterministic formula `0.35·goalRelevance + 0.30·evidenceSupport + 0.20·reasoningStrength + 0.15·uncertaintyValue − 0.35·contradictionPenalty − 0.15·cognitiveCost` (clamped to [0,1]); ordinal strength and prediction successor share are ranking inputs only, never probabilities. Contradictions penalize non-uncertainty actions, hard-block `propose_subgoal` and `focus_attention` on a directly disputed/contradicted pattern (evidence-resolving retrieve/gather/investigate actions remain eligible but penalized); zero-evidence candidates are capped and ineligible; below-threshold supported sets yield `await_evidence`. Deduplication keys on (goal, action type, target, distinct evidence set) in a bounded in-memory history (default 100) — same evidence cannot repeat a selection, new evidence may reconsider — mirroring M13's evidence-identity principle without new persistence.
+- **OutcomeEvaluator** distinguishes predictions from observations strictly: a prediction conclusion (`isObservedFact: false`, verified) is compared only against later episodes in a subsequent bundle, with all original episode ids excluded and duplicates removed. A later episode counts only when its preceding later episode(s) exactly match the predicted context; matched / contradicted / partial / insufficient-context / no-observation map to `success` / `failure` / `partial_success` / `inconclusive` / `awaiting_evidence`. Missing evidence is never failure, and an original episode or pattern record can never confirm a prediction. Without a prediction, only relationship re-observation with later-episode support is a success criterion in M14b; other intentions are inconclusive/awaiting, and `await_evidence` decisions are not applicable. Goal progress delta is a separate, non-causal dimension (GoalSystem-recorded snapshots; GoalEvaluator is not re-run on fabricated inputs). Temporal eligibility is explicit: only episodes whose observation timestamps are strictly greater than the evaluation cutoff (default `decision.createdAt` — retrieval precedes selection, so post-retrieval/pre-decision observations never count; a caller-supplied `evaluationCutoff` may move the boundary later but is rejected when earlier than the decision time) can count as subsequent evidence, so historical episodes outside the original bounded bundle cannot confirm or contradict a prediction. Prediction matching is conclusive only when the caller declares the episode sequence `contiguous`; for `filtered`/`unknown` continuity, bundle adjacency may skip intervening observations and matching downgrades to inconclusive. Decision, reasoning result, original bundle and prediction are cross-bound (matching retrieval/result/conclusion ids and original-bundle reference resolution) before any evaluation. Feedback is deterministic per (decision, candidate, later evidence, cutoff, continuity, goal snapshots) identity and modifies nothing — later runtime integration decides how feedback is consumed; there is no automatic learning update in M14b.
+
 ## Distinctions
 
 - **Pattern recognition** (Attention): matching an observation to a known
@@ -451,19 +478,25 @@ MemoryConsolidation → Motivation → Curiosity → GoalSystem → GoalEvaluato
   patterns into higher-level concepts by centroid proximity; derived,
   in-memory, session-local grouping with no names or semantics.
 
-## Cognitive independence principle
+## Cognitive independence principle (v2)
 
-> Arcon must remain cognitively independent. External AI systems may teach,
-> explain, correct and provide information, but they must not replace Arcon's
-> own perception, memory, learning, reasoning or internal cognitive model.
+> Arcon must remain architecturally and cognitively independent, not
+> necessarily pretrained-weight independent. It owns its cognitive
+> architecture, memory, goals, evidence, decisions, tools, permissions,
+> runtime and model lifecycle. A locally deployed, Arcon-adapted foundation
+> model is an allowed component, not the authority over the entire agent.
 
-Source: `research/CORE PRINCIPLE RULE.txt`.
+Source: `docs/ARCON_CORE_PRINCIPLE_v2.md` (supersedes
+`research/CORE PRINCIPLE RULE.txt`, retained as historical).
 
-The cognitive core is implemented through Arcon's own software mechanisms. It
-does not use a traditional pretrained LLM as its cognitive core. TypeScript
+The current cognitive core is implemented through Arcon's own software
+mechanisms and uses no pretrained LLM. Under v2, a pretrained foundation
+model (`Qwen/Qwen3-1.7B-Base` candidate, LLM-0 pending) may serve as the
+*language* foundation after Arcon-specific fine-tuning, but must never
+replace perception, memory, learning, reasoning, evidence, decisions or
+tool governance, and must never become the cognitive authority. TypeScript
 owns the cognitive runtime and persistent cognitive state; Python perception
-is optional and experimental. External AI systems must not replace Arcon's
-independent cognition.
+is optional and experimental.
 
 ## What is NOT implemented
 
@@ -477,6 +510,16 @@ independent cognition.
 - Advanced hierarchical memory consolidation.
 - Vector embeddings or semantic search for consolidated memories.
 - Automatic deletion or forgetting of episodic memories.
+- Runtime execution of M14b decision intentions, pending-decision outcome
+  evaluation, or goal creation from decisions (M14c-A records internal
+  intention markers and emits `DECISION_MADE` only; execution and outcome
+  feedback are later M14c phases).
+- Any language model / natural-language conversation. Planned under roadmap
+  v2 (M15, LLM-0–LLM-3, M16, M17) with selected candidate
+  `Qwen/Qwen3-1.7B-Base`; not implemented, fine-tuned, or integrated.
+- Tool execution of any kind. Future tool use requires a separate
+  validating executor (schema/permissions/risk/approval); the language
+  model may only propose structured requests.
 
 These are future research directions, documented in RESEARCH.md, and are not
 presented as implemented functionality.

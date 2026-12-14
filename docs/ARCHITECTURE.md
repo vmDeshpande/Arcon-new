@@ -4,6 +4,48 @@ Arcon is a TypeScript-first cognitive runtime. TypeScript owns the cognitive
 coordination, lifecycle, persistence, and safety. Python is an optional
 experimental worker and does not own cognitive state.
 
+## Official direction (v2) — read first
+
+Authoritative: `docs/ARCON_CORE_PRINCIPLE_v2.md`,
+`docs/ARCON_ROADMAP_v2.md`, `docs/MODEL_DEVELOPMENT.md`.
+
+**Pretrained foundation model + Arcon-specific fine-tuning + independent
+cognitive architecture.** Selected foundation-model candidate:
+`Qwen/Qwen3-1.7B-Base` (Base checkpoint, not an instruct/chat variant),
+subject to LLM-0 validation and hardware benchmarking. It is **planned, not
+implemented**: no model code, download, fine-tuning, or inference exists in
+this repository yet, and no claim is made that the model has Arcon's identity
+or capabilities.
+
+Arcon must remain architecturally and cognitively independent, not
+necessarily pretrained-weight independent. Three layers:
+
+- **Language Model (planned):** conversation, identity/personality
+  presentation, instruction interpretation, structured plan/tool proposals,
+  explanations from cognitive results. It may propose; it does not override
+  the Cognition Engine and is not the sole authority.
+- **Cognition Engine (implemented M14a/M14b, integrated M14c-A):** evidence
+  validation, reasoning control, uncertainty, goals, decisions, outcome
+  evaluation, learning governance.
+- **Specialized systems (implemented):** Working/Episodic/Semantic memory,
+  Attention, Concept Formation, Association, Prediction, Learning,
+  Motivation, Curiosity, Goal System, retrieval/reasoning/decision/outcome.
+
+Model weights are not live memory; dynamic facts must be retrieved with
+provenance. Tool proposals (future) require a separate validating executor
+(schema/permissions/risk/approval) — the model never gets unrestricted
+shell/filesystem/network authority. Model updates follow the governed
+lifecycle (propose → data review → isolated candidate → evaluation → human
+approval → promote → rollback); never auto-fine-tune on conversations. The
+previous from-scratch-only / no-pretrained-weights rule is superseded;
+historical milestone sections below that say "no LLM" describe those
+milestones as delivered and remain accurate for the current runtime.
+
+Current implementation status: M1–M13, M14a, M14b, M14c-A complete; M14c-B
+is next. The M14a/M14b "not wired into `Arcon.observe()`" statements below
+were true at their delivery; M14c-A (final section) is the first runtime
+integration via `CognitiveRuntimeAdapter`.
+
 ## Implemented system
 
 Entry point: `src/index.ts` — creates an `Arcon` instance, drives a
@@ -131,9 +173,6 @@ Optional audio pipeline, not active by default:
 Arcon starts the worker only when `pythonEnabled: true` is passed to the
 constructor. Worker failures are isolated and do not take down the runtime.
 
-Arcon starts the worker only when `pythonEnabled: true` is passed to the
-constructor. Worker failures are isolated and do not take down the runtime.
-
 ### Data flow
 
 ```
@@ -190,7 +229,8 @@ WORKSPACE_UPDATED
 - TypeScript: cognitive authority, lifecycle, event routing, persistence
   ownership, safety.
 - Python: optional numerical perception worker (feature extraction, event
-  segmentation), standard library only, NDJSON control protocol. Experimental;
+  segmentation), NumPy for feature extraction (`python/requirements.txt`),
+  NDJSON control protocol. Experimental;
   not benchmarked fully; TS fallback works when Python is unavailable.
 
 ### Optional components
@@ -752,6 +792,24 @@ WORKSPACE_UPDATED, GOAL_CREATED, GOAL_COMPLETED
 
 - Goals and Intrinsic Motivation are always active when Arcon runs; no separate flag needed.
 - User-defined goals can be created via `arcon.goals.createUserGoal()` at any time.
+- Evidence Retrieval and Reasoning (M14a) and Decision/Outcome (M14b) are library modules, not yet wired into the observation pipeline; see below.
+
+### Evidence Retrieval and Reasoning — M14a (`src/cognition/reasoning/`)
+
+M14a adds a read-only reasoning foundation. It owns no memory: EpisodicMemory, SemanticMemory, PatternStore, ConceptFormation, MemoryConsolidation, WorkingMemory and GoalSystem remain authoritative. No LLM/SLM, embeddings, vector store, network, shell or filesystem access is used, and M14a is not wired into `Arcon.observe()` — callers construct the retriever/engine explicitly.
+
+- **EvidenceRetriever** (`EvidenceRetriever.ts`) — bounded, relevance-seeded retrieval into an `EvidenceBundle` (retrieval id/timestamp, optional goal and current episode, related episodes, semantic knowledge, patterns, concepts, consolidated memories, Working Memory entries, per-source provenance references, per-source status, limitations, and the limits applied). Seeds derive from the supplied goal target, current episode, and explicit ids, plus one bounded expansion through concepts containing seeded patterns. Defaults: 20 episodes / 20 semantic / 20 patterns / 10 concepts / 20 consolidated / 20 working-memory entries (configurable, validated 0–1000). Each source is queried independently via its existing API (`getByPatternId`, `getBySubject`, `get`, `getConceptForPattern`, …): a missing or failing source is recorded in `sourceStatus`/`limitations` and logged with source context, and never blocks the other sources or fabricates empty knowledge. `PatternStore.loadAll()` and `SemanticMemory.getAll()` are deliberately not used (no targeted bounded query; SemanticMemory also has no `getByObject`).
+- **ReasoningEngine** (`ReasoningEngine.ts`) — six deterministic operations over a bundle, each returning a `ReasoningResult` whose conclusions carry typed `EvidenceReference` provenance: (1) relationship traversal (BFS over semantic + consolidated sequence edges, max depth 10, cycle-safe, provenance preserved); (2) evidence comparison (shared/differing recorded fields and episode sets; no semantic-equivalence claim); (3) similar-pattern identification reusing ConceptFormation's RMS centroid distance and similarity threshold (modality- and dimension-checked); (4) conservative contradiction identification (disputed/internal conflicts; multiple successors are branching, not contradictions, unless the caller declares a predicate functional); (5) evidence-strength assessment as an ordinal level (insufficient/weak/moderate/strong) over *distinct* supporting/contradicting episode counts — explicitly not a calibrated probability; (6) sequence projection via a new read-only `PredictionSystem.predictNext()` over already-learned transitions (predictions labelled as predictions, with candidate counts; `observe()` is never called by reasoning, so live prediction state cannot be mutated). Equivalent traversal edges (same `from`/`predicate`/`to` asserted by both a semantic record and a consolidated record, or by multiple semantic records) merge into one conclusion carrying all supporting references, counted in `duplicateEdgesMerged` metadata. Conclusion `details` is a discriminated union keyed by `kind` (e.g. prediction details carry `isObservedFact: false`), so consumers narrow by `kind` instead of casting untyped records. Retrieval seeds resolve the goal and current episode before deriving pattern/concept seeds, goal-recorded semantic evidence is fetched before subject-based queries, and all request/engine inputs are validated up front.
+- **DecisionSystem and OutcomeEvaluator (M14b):** see the M14b section below. M14a results (`ReasoningResult` + `EvidenceReference[]`) are their inputs. A future Arcon-trained language model may consume these structured results but must not become the authority for memory or conclusions.
+
+### Decision System and Outcome Evaluator — M14b (`src/cognition/decision/`)
+
+M14b (`types.ts`, `DecisionSystem.ts`, `OutcomeEvaluator.ts`, `index.ts`) consumes M14a `EvidenceBundle`/`ReasoningResult` values and owns no memory. It is **not** wired into `Arcon.observe()` (runtime integration is M14c), performs no external action, and uses no network/shell/filesystem/LLM capability.
+
+- **DecisionSystem** — generates internal candidate actions (discriminated union on `type`: `focus_attention`, `retrieve_memory`, `investigate_relationship`, `investigate_uncertainty`, `gather_evidence`, `propose_subgoal`, `await_evidence`), each with operation-specific payload fields, evidence references, originating reasoning-result/conclusion ids, a reason, and limitations. Generation is evidence-bound per conclusion kind: relationship → investigate relationship; comparison → retrieve both records; similar pattern → focus on the compared target; disputed/contradiction → investigate uncertainty; evidence strength insufficient/weak → gather evidence, moderate → retrieve matching knowledge (and investigate uncertainty if contradicting episodes coexist), strong → propose subgoal when goal-related else focus; prediction with recorded successor share < 0.6 → investigate uncertainty, otherwise focus on the predicted pattern; prediction unavailable → gather evidence. An unfinished goal with related bundle evidence also yields a goal-driven `retrieve_memory`. Equivalent candidates (same type and target key) merge their provenance; reasoning strength takes the maximum contributor so duplicates cannot inflate strength by summation. `await_evidence` is always generated as the explicit no-action fallback.
+- **Scoring (transparent, deterministic)** — `score = clamp(0.35·goalRelevance + 0.30·evidenceSupport + 0.20·reasoningStrength + 0.15·uncertaintyValue − 0.35·contradictionPenalty − 0.15·cognitiveCost, 0, 1)`. Goal relevance is direct target/evidence overlap with the active goal (0 for no goal or a completed goal). Evidence support saturates over *distinct* refs (0→0, 1→0.4, 2→0.6, 3→0.8, ≥4→1). Reasoning strength maps ordinal evidence levels (insufficient 0 / weak 0.33 / moderate 0.66 / strong 1), relationship depth (0.8/0.6/0.4), pattern similarity, disputed/contradictory concreteness, and recorded prediction successor share — all for ranking only; **scores are not probabilities**. Contradiction penalty is `min(0.5, 0.25·n)` for every candidate except `investigate_uncertainty`; `propose_subgoal` is hard-blocked while any contradiction/disputed conclusion is present, and `focus_attention` on a directly disputed/contradicted pattern is likewise blocked, while evidence-resolving actions (`retrieve_memory`, `gather_evidence`, `investigate_relationship`) remain eligible but penalized. Candidate identity (used for merging and decision deduplication) includes every meaning-changing payload field (both focus targets, retrieval knowledge sets, relationship triples, uncertainty/gather targets, subgoal parent/target/description), with unordered ID lists normalized by sorting/deduplication. Candidates with zero evidence refs are capped at 0.25 and never eligible; candidates below `minSelectionUtility` (default 0.35) are deferred, in which case `await_evidence` is selected rather than forcing an action. Ties break by score, goal relevance, evidence support, cognitive cost, type, target key, then candidate id.
+- **Deduplication** — a decision key fingerprints (goal id, candidate type, target key, sorted distinct evidence refs). Selected keys are remembered in a bounded in-memory history (default 100, FIFO eviction; seedable via `previousDecisionKeys`) for that instance only — M14b adds no persistence. The same evidence set cannot re-select the same action (mirroring M13's evidence-identity rule: shared goal alone is not a duplicate), while new distinct evidence legitimately permits reconsideration. Provenance chain: Decision → Candidate → ReasoningResult → EvidenceBundle → memory references; reasoning results whose `bundleRetrievalId` does not match the supplied bundle are rejected.
+- **OutcomeEvaluator** — compares a `DecisionResult` against a subsequent `EvidenceBundle`. It categories outcomes as `success` / `partial_success` / `failure` / `inconclusive` / `awaiting_evidence` / `not_applicable`. For predictions (`isObservedFact: false` is enforced): later episodes are de-duplicated by id, every original-episode id (original bundle, decision refs, reasoning inputs, prediction refs) is excluded, and the remainder is ordered by timestamp. Only episodes whose immediately preceding later episode(s) exactly match the predicted context count — matching predicted pattern → matched; context follower with a different pattern → contradicting; both → partial; predicted pattern without verifiable preceding context → insufficient context (inconclusive); no later episodes → awaiting evidence. Absence is never failure, a prediction is never compared against itself or a pattern record, and the original episode can never confirm its own prediction. Without a prediction, the only bundle-observable criterion in M14b is `investigate_relationship` re-observed in later semantic knowledge with later-episode support (success); other internal intentions are inconclusive when later episodes exist and awaiting evidence when none do; `await_evidence` selections are not applicable. Goal progress delta (between two supplied GoalSystem-recorded snapshots) is reported as a separate dimension, never changes the category, and never implies causation; GoalEvaluator is not re-run because its per-episode inputs are not part of a bundle. Outcome ids are deterministic fingerprints of (decision, candidate, later episode ids, subsequent refs, prediction id, temporal cutoff, continuity, goal-snapshot values), so re-evaluation against the same evidence is identical and new evidence yields a new evaluation. Feedback preserves previous and subsequent evidence refs and modifies nothing. **Temporal eligibility (remediation):** an episode counts as subsequent evidence only if it is not an original episode *and* its observation timestamp is strictly greater than the evaluation cutoff. The default cutoff is `decision.createdAt` (selection time — retrieval precedes selection, so an observation after retrieval but before the decision is never subsequent evidence); a caller-supplied `evaluationCutoff` may move the boundary later but is rejected when earlier than the decision time. An episode exactly at the cutoff is ineligible, and missing/non-finite timestamps are rejected rather than treated as zero. Historical episodes absent from the original bounded bundle therefore cannot fabricate a match or contradiction. **Continuity:** bundle adjacency proves observation adjacency only when the caller declares `continuity: "contiguous"`; for `"filtered"`/`"unknown"` (default) prediction matching is downgraded to insufficient-context/inconclusive, because relevance-filtered retrieval can hide intervening observations (actual A → X → B retrieved as A → B). **Cross-binding:** decision, reasoning result, original bundle and prediction must demonstrably belong together (matching retrieval ids, listed reasoning-result ids, candidate conclusion ids, and resolution of candidate/prediction/conclusion references within the original bundle's references); mismatches are validation errors, never inconclusive outcomes.
 
 Relationship with Episodic Memory:
 
@@ -783,4 +841,29 @@ Evidence and provenance:
 - No semantic meaning is inferred from pattern IDs; they remain opaque
   identifiers. Consolidation reports *what was observed how often*, not *what
   it means*.
+
+## M14c-A: Cognitive runtime adapter (first M14a/M14b integration)
+
+`src/cognition/runtime/CognitiveRuntimeAdapter.ts` connects the completed
+M14a (`EvidenceRetriever`, `ReasoningEngine`) and M14b (`DecisionSystem`)
+modules to `Arcon`'s existing observation lifecycle. `Arcon` constructs
+long-lived instances once in its constructor and invokes the adapter as
+stage 7 of the `OBSERVATION_RECEIVED` handler — after motivation, curiosity,
+and goal creation/evaluation/completion, reusing the episode the existing
+pipeline already persisted.
+
+Per observation the adapter: retrieves bounded evidence seeded by that
+episode, runs only the reasoning operations the bundle supports, asks
+`DecisionSystem` (monotonic observation-timestamp clock) to select an
+internal intention, records the selection as a WorkingMemory
+`cognitive_result` marker, and publishes `DECISION_MADE`.
+
+M14c-A is marker-only: no intention is executed, no goal is created or
+mutated, attention/workspace state is untouched, and no episode or
+prediction observation is recorded a second time. Every substage
+(retrieval, reasoning operations, decision, marker, event publication) is
+failure-isolated so `Arcon.observe()` always returns its normal workspace
+snapshot. Deferred to later M14c phases: temporal evidence windows,
+pending-decision tracking, runtime outcome evaluation, and actual
+intention execution (including goal creation).
 

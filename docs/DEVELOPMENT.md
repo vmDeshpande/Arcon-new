@@ -35,8 +35,10 @@ py -3 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 ```
 
-The worker uses the Python standard library only; `requirements.txt` exists
-but no external packages are required for the current worker. Deactivate with
+The worker uses NumPy for feature extraction (`arcon_engine/perception/features.py`);
+segmentation is pure Python. Install the dependency with
+`pip install -r requirements.txt` inside the virtual environment
+(`numpy>=2.0`; see `python/requirements.txt`). Deactivate with
 `deactivate`.
 
 ## Configuration
@@ -61,8 +63,6 @@ No required environment variables. The default database path is
   in-memory derived state rebuilt from persisted patterns on startup.
 - `conceptSimilarityThreshold` — optional ConceptFormation threshold
   (default 0.25) used when no `conceptFormation` instance is injected.
-- `workingMemory` — optional pre-built `WorkingMemory` instance (default: a
-  new `WorkingMemory` with `maxEntries: 100`).
 
 ## Running Arcon
 
@@ -98,7 +98,9 @@ modified by the test suite.
 - `src/index.ts` — application entry point
 - `src/core/` — Arcon runtime, EventBus, types
 - `src/cognition/` — attention, concept-formation, prediction, association, learning,
-  motivation (MotivationSystem, CuriositySystem), goals (GoalSystem, GoalEvaluator)
+  motivation (MotivationSystem, CuriositySystem), goals (GoalSystem, GoalEvaluator),
+  reasoning (M14a: EvidenceRetriever, ReasoningEngine), decision (M14b:
+  DecisionSystem, OutcomeEvaluator), runtime (M14c-A: CognitiveRuntimeAdapter)
 - `src/memory/` — PatternStore (SQLite), WorkingMemory (active cognitive
   workspace), EpisodicMemory (persistent experience history),
   SemanticMemory (evidence-backed candidate knowledge). GoalSystem persists
@@ -107,7 +109,20 @@ modified by the test suite.
 - `src/perception/audio/` — audio capture, pipeline, PCM features, segmenter
 - `src/infrastructure/` — Python worker, supervisor, protocol
 - `tests/` — vitest test suite
-- `python/` — optional Python NDJSON worker (standard library only)
+- `python/` — optional Python NDJSON worker (NumPy feature extraction)
 - `data/` — runtime SQLite database (not version controlled)
 - `docs/` — permanent documentation
-- `research/` — CORE PRINCIPLE RULE.txt and research diagrams
+- `research/` — historical CORE PRINCIPLE RULE.txt (superseded by
+  `docs/ARCON_CORE_PRINCIPLE_v2.md`) and research diagrams
+
+## Model development (planned, not implemented)
+
+There is no model-training code, checkpoint, adapter, or `ml/` workspace in
+this repository yet, and `npm install` does not fetch any model. The
+selected foundation-model candidate is `Qwen/Qwen3-1.7B-Base` (Base
+checkpoint), subject to LLM-0 validation on the target hardware (RTX 3050
+Laptop 6 GB VRAM, 16 GB RAM, Intel i5 13th gen, Windows 11). Follow
+`docs/MODEL_DEVELOPMENT.md` and `docs/ARCON_ROADMAP_v2.md` §§11–14; do not
+download checkpoints, create datasets, or start training as part of routine
+TypeScript development. The optional Python worker under `python/` is the
+existing perception worker only and is unrelated to future model training.

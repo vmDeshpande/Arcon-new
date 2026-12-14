@@ -21,6 +21,19 @@ export interface PredictionResult {
 
 type ContextLength = 1 | 2;
 
+export interface SequenceContext {
+  previousPatternId: string | null;
+  previousPatternId2?: string | null;
+}
+
+export interface NextPrediction {
+  predictedPatternId: string;
+  predictedProbability: number;
+  totalOccurrences: number;
+  candidates: { patternId: string; occurrences: number }[];
+  contextLength: ContextLength;
+}
+
 export class PredictionSystem {
   private readonly contextLength: ContextLength;
 
@@ -215,5 +228,51 @@ export class PredictionSystem {
     // Learned transition memory remains intact.
     this.previousPattern1 = null;
     this.previousPattern2 = null;
+  }
+
+  // Read-only next-pattern suggestion from already-learned transitions.
+  // Unlike observe(), this records nothing and does not advance sequence
+  // context, so it is safe for reasoning over existing knowledge.
+  // Returns null when the supplied context has no recorded transitions.
+  predictNext(context: SequenceContext): NextPrediction | null {
+    let possibleNext: Map<string, number> | undefined;
+
+    if (this.contextLength === 1) {
+      if (!context.previousPatternId) return null;
+      possibleNext = this.transitions1.get(context.previousPatternId);
+    } else {
+      if (!context.previousPatternId || !context.previousPatternId2) return null;
+      const contextKey = this.createContextKey(
+        context.previousPatternId2,
+        context.previousPatternId,
+      );
+      possibleNext = this.transitions2.get(contextKey);
+    }
+
+    if (!possibleNext || possibleNext.size === 0) return null;
+
+    let totalOccurrences = 0;
+    let highestOccurrences = -1;
+    let predictedPatternId: string | null = null;
+    const candidates: { patternId: string; occurrences: number }[] = [];
+
+    for (const [patternId, occurrences] of possibleNext) {
+      totalOccurrences += occurrences;
+      candidates.push({ patternId, occurrences });
+      if (occurrences > highestOccurrences) {
+        highestOccurrences = occurrences;
+        predictedPatternId = patternId;
+      }
+    }
+
+    if (predictedPatternId === null || totalOccurrences === 0) return null;
+
+    return {
+      predictedPatternId,
+      predictedProbability: highestOccurrences / totalOccurrences,
+      totalOccurrences,
+      candidates,
+      contextLength: this.contextLength,
+    };
   }
 }

@@ -16,6 +16,9 @@ import { MotivationSystem } from "../cognition/motivation/MotivationSystem.js";
 import { CuriositySystem } from "../cognition/motivation/CuriositySystem.js";
 import { GoalSystem } from "../cognition/goals/GoalSystem.js";
 import { GoalEvaluator } from "../cognition/goals/GoalEvaluator.js";
+import { EvidenceRetriever } from "../cognition/reasoning/EvidenceRetriever.js";
+import { ReasoningEngine } from "../cognition/reasoning/ReasoningEngine.js";
+import { CognitiveRuntimeAdapter } from "../cognition/runtime/CognitiveRuntimeAdapter.js";
 
 import type { Observation } from "./types.js";
 import type { Episode } from "../memory/EpisodicMemory.js";
@@ -49,6 +52,10 @@ export class Arcon {
   readonly curiosity: CuriositySystem;
   readonly goals: GoalSystem;
   readonly goalEvaluator: GoalEvaluator;
+
+  readonly evidenceRetriever: EvidenceRetriever;
+  readonly reasoningEngine: ReasoningEngine;
+  readonly cognitiveRuntime: CognitiveRuntimeAdapter;
 
   private pendingWorkspaceEntryId: string | null = null;
   private readonly goalWmEntries = new Map<string, string>();
@@ -117,6 +124,33 @@ export class Arcon {
     });
 
     this.goalEvaluator = new GoalEvaluator();
+
+    // M14c-A: long-lived M14a/M14b runtime components, constructed once
+    // alongside the existing systems. The adapter owns the DecisionSystem
+    // (with its monotonic observation-time clock) and is invoked once per
+    // observation, after the existing goal lifecycle. It opens no new
+    // database connections and needs no shutdown hook.
+    this.evidenceRetriever = new EvidenceRetriever({
+      episodicMemory: this.episodicMemory,
+      semanticMemory: this.semanticMemory,
+      patternStore: this.patternStore,
+      conceptFormation: this.conceptFormation,
+      memoryConsolidation: this.memoryConsolidation,
+      workingMemory: this.workingMemory,
+      goalSystem: this.goals,
+    });
+
+    this.reasoningEngine = new ReasoningEngine({
+      conceptFormation: this.conceptFormation,
+      predictionSystem: this.prediction,
+    });
+
+    this.cognitiveRuntime = new CognitiveRuntimeAdapter({
+      retriever: this.evidenceRetriever,
+      reasoningEngine: this.reasoningEngine,
+      workingMemory: this.workingMemory,
+      events: this.events,
+    });
 
     this.reconstructConcepts();
 
@@ -375,6 +409,31 @@ export class Arcon {
       } catch (error) {
         console.error(
           `Goal progress evaluation failed for observation ${observation.id}:`,
+          error,
+        );
+      }
+
+      // 7. M14c-A cognitive runtime adapter (isolated, marker-only).
+      // Runs after motivation/curiosity and goal creation/evaluation/
+      // completion, reusing the episode persisted above. A failure here
+      // must never prevent observe() from returning its workspace snapshot;
+      // the adapter already isolates its substages, and this boundary is
+      // the final guard.
+      try {
+        const cognition = this.cognitiveRuntime.onObservation({
+          observation,
+          episode,
+          previousPatternId: prediction.previousPatternId,
+          previousPatternId2: prediction.previousPatternId2,
+        });
+        if (cognition.status === "failed") {
+          console.error(
+            `M14c-A cognitive runtime failed at stage ${cognition.stage ?? "unknown"} for observation ${observation.id}: ${cognition.error ?? "unknown error"}`,
+          );
+        }
+      } catch (error) {
+        console.error(
+          `M14c-A cognitive runtime failed for observation ${observation.id}:`,
           error,
         );
       }

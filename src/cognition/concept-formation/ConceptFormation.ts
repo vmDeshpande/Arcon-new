@@ -303,6 +303,22 @@ export class ConceptFormation {
     return this.getConcept(member.conceptId);
   }
 
+  getSimilarityThreshold(): number {
+    return this.similarityThreshold;
+  }
+
+  // The same RMS centroid distance used for concept assignment, exposed
+  // read-only so other cognition modules do not invent a second metric.
+  centroidDistance(a: number[], b: number[]): number {
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length === 0 || a.length !== b.length) {
+      throw new Error("Centroids must be non-empty arrays of equal length.");
+    }
+    if (a.some((value) => !Number.isFinite(value)) || b.some((value) => !Number.isFinite(value))) {
+      throw new Error("Centroid values must be finite numbers.");
+    }
+    return this.distance(a, b);
+  }
+
   close(): void {
     if (this.closed) return;
     this.closed = true;

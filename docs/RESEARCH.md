@@ -39,13 +39,31 @@ Not implemented.
 ## 5. Intrinsic motivation
 
 Learning progress (reduction in prediction error over time) as an exploration
-signal, balanced against raw novelty (noise chasing). Not implemented.
+signal, balanced against raw novelty (noise chasing). A minimum viable
+signal-driven mechanism is **implemented (M13)** — see `docs/BETA_STATUS.md`.
+Principled signal derivation and learning-progress formulations remain
+research directions.
+
+## Superseded direction (v2)
+
+The original research blanket-prohibited pretrained language models and
+required a from-scratch, randomly initialized conversational model. That
+rule is **superseded** by `docs/ARCON_CORE_PRINCIPLE_v2.md` (14 December
+2026): Arcon may use a pretrained foundation model (`Qwen/Qwen3-1.7B-Base`
+candidate) as its language foundation with Arcon-specific fine-tuning, while
+remaining architecturally and cognitively independent. Sensorimotor
+grounding, statistical learning, cross-situational association, receptive
+language, curiosity and memory consolidation research remains useful;
+external models/datasets still require license, privacy, local-operation and
+evaluation review. No language capability below is implemented.
 
 ## Rejected approaches (from the original research)
 
-These were evaluated and deliberately not adopted:
-
-- Pretrained LLM as cognitive core — violates cognitive independence.
+- Pretrained LLM as cognitive core/authority — still rejected: a foundation
+  model may be the *language* component (v2), never the replacement for
+  Arcon's perception, memory, evidence, decisions or tool governance. The
+  former blanket ban on pretrained weights as a language foundation is
+  superseded (see above).
 - Immediate deep neural networks — data/compute requirements, low
   explainability.
 - Raw novelty maximization — noise chasing.
@@ -53,7 +71,10 @@ These were evaluated and deliberately not adopted:
 ## Evaluation candidates (not adopted)
 
 NumPy/SciPy, River, scikit-learn, PyTorch, FAISS/hnswlib were considered for
-Python perception. None are installed; none are needed for the current Beta.
+Python perception. None are repository dependencies; none are needed for the
+current Beta. Future model training (LLM-1/LLM-2) may use ML tooling in a
+separate workspace — see `docs/MODEL_DEVELOPMENT.md` — without changing the
+TypeScript runtime's dependencies.
 Rust was considered for performance-critical kernels and deferred pending
 profiling evidence.
 

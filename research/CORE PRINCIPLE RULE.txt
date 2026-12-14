@@ -1,3 +1,18 @@
+====================================================================
+SUPERSEDED — HISTORICAL DOCUMENT (retained for provenance; do not
+follow as current policy)
+
+This file is superseded by docs/ARCON_CORE_PRINCIPLE_v2.md (v2.0,
+adopted 14 December 2026) and docs/ARCON_ROADMAP_v2.md. In particular,
+the from-scratch / random-initialization requirement and the blanket
+prohibition on pretrained LLM/SLM weights below no longer apply.
+Arcon may use a pretrained foundation model (selected candidate:
+Qwen/Qwen3-1.7B-Base, Base checkpoint, subject to LLM-0 validation)
+as its language foundation with Arcon-specific fine-tuning, while
+remaining architecturally and cognitively independent. The original
+text follows unchanged.
+====================================================================
+
 Arcon must remain cognitively independent. External AI systems may teach, explain, correct and provide information, but they must not replace Arcon's own perception, memory, learning, reasoning or internal cognitive model.
 
 # Our Non-Negotiable Rules for the Language Model

@@ -26,6 +26,13 @@
 | `tests/GoalEvaluator.test.ts` | GoalEvaluator progress evaluation, completion criteria, goal status filtering, D3 idempotent evidence_count, D4 creation-episode skip |
 | `tests/MotivationGoalsIntegration.test.ts` | Full integration: motivation → curiosity → goals → evaluation → completion |
 | `tests/FailureIsolation.test.ts` | D6 independent failure isolation around each M13 pipeline stage in Arcon's observation handler (per-stage try/catch boundaries, logging, continued evaluation of other goals) |
+| `tests/EvidenceRetriever.test.ts` | M14a EvidenceRetriever: per-source retrieval, goal/episode seeding, bounded limits, dedup, provenance, determinism, missing sources/goals/episodes, per-source failure isolation |
+| `tests/ReasoningEngine.test.ts` | M14a ReasoningEngine: traversal depth/cycles, comparison, similarity (modality/dimension/threshold), conservative contradictions, strength vs insufficient evidence, sequence projection incl. non-mutation of live prediction state, conclusion traceability |
+| `tests/DecisionSystem.test.ts` | M14b DecisionSystem: candidate generation from every M14a conclusion kind, evidence provenance, deterministic scoring and tie-breaking, goal relevance, contradiction penalty/block, insufficient-evidence `await_evidence` fallback, duplicate prevention vs new-evidence reconsideration, bounded history, validation, caller immutability, internal-only action vocabulary |
+| `tests/OutcomeEvaluator.test.ts` | M14b OutcomeEvaluator: matched/contradicted/partial predictions vs later episodes, missing observation (awaiting, not failure), original-episode exclusion, no self-comparison, duplicate-episode prevention, goal-progress separation/non-causality, repeated-evaluation determinism, new-evidence re-evaluation, missing prediction, inconclusive/not-applicable, validation |
+| `tests/CognitiveRuntimeAdapter.test.ts` | M14c-A CognitiveRuntimeAdapter: retrieval seeding by persisted episode, reasoning orchestration + provenance into DecisionSystem, one `cognitive_result` marker + one `DECISION_MADE` event, no-decision/duplicate handling, monotonic observation-time clock, per-substage failure isolation (retrieval/reasoning/decision/marker/event), marker-only behavior for all seven candidate types |
+| `tests/CognitiveRuntimeIntegration.test.ts` | M14c-A Arcon integration (temp database): existing pipeline completes, exactly one episode per observation (no second recording), marker/event ordering after the existing pipeline, DECISION_MADE non-recursion, adapter/retrieval failure isolation from `observe()`, long-lived component identity |
+
 | `tests/BetaPersistence.test.ts` | Beta 2: multiple restart cycles, persisted transitions |
 | `tests/BetaAudio.test.ts` | Beta 3: deterministic audio into cognitive observations |
 | `tests/Parity.test.ts` | TypeScript ↔ Python feature and segmentation parity |
@@ -50,6 +57,44 @@ No test requires the Python worker except `Parity.test.ts`, which spawns
 exists.
 
 ## Verified result
+
+Final M14b run (Windows, after independent-audit remediation and the
+decision-time cutoff correction): **455 tests passing, 0 failing** (31 files):
+the 450-test remediation result plus 5 decision-time-cutoff tests
+(78 DecisionSystem/OutcomeEvaluator tests total: 29 + 49). Remediation coverage includes temporal eligibility (historical
+episodes at/before the cutoff cannot confirm or contradict; equal-timestamp
+boundary; invalid timestamps rejected), sequence continuity
+(contiguous/filtered/unknown; two-step context match/contradiction/
+insufficient-predecessor), decision↔reasoning↔bundle cross-binding,
+candidate identity/merging, contested-target contradiction safeguards,
+golden score arithmetic, completed-goal relevance, goal-snapshot identity,
+and `maxCandidates` truncation consistency. `npx tsc --noEmit` reports 673
+pre-existing configuration-class errors repo-wide (verified by rerunning the
+compiler for this remediation) and zero semantic errors in M14b
+sources/tests outside that class; the repo-wide typecheck does not pass.
+Decision/Outcome tests are pure in-memory fixtures (no database, production or
+otherwise); git status was unchanged by the full-suite run (the two
+`data/test-*.db` binaries were already modified before M14b testing and show
+identical diff stat afterwards).
+
+M14c-A run (Windows): **24 new tests passing, 0 failing** (2 files:
+`CognitiveRuntimeAdapter.test.ts` 19 tests, `CognitiveRuntimeIntegration.test.ts`
+5 tests), plus M14a/M14b + FailureIsolation regressions (**132 passing**).
+`npx tsc --noEmit --skipLibCheck` reports 701 pre-existing
+configuration-class errors repo-wide (TS1295/TS1287 class) and **zero semantic
+errors in M14c-A sources/tests**; the one non-config error in `Arcon.ts`
+(TS2339 `options.memoryConsolidation`) pre-dates M14c-A at HEAD. The full
+455-test suite was not re-run for M14c-A because it rewrites the tracked
+`data/test-*.db` artifacts; M14c-A tests use in-memory fixtures and a temp
+database and did not modify tracked artifacts.
+
+Final M14a run (Windows, after audit remediation): **377 tests passing,
+0 failing** (29 files): the 335-test M13-audit result plus 42
+EvidenceRetriever/ReasoningEngine tests (19 + 23), including remediation
+regressions for goal/episode seeding, equivalent-edge deduplication, typed
+conclusion-detail narrowing, and input validation. `npx tsc --noEmit`
+reports 638 pre-existing configuration-class errors repo-wide and zero
+semantic errors in M14a sources. Earlier M13-audit baseline detail:
 
 Final M13 audit run (Windows): **335 tests passing, 0 failing** (27 files).
 This is the 324-test baseline plus 11 audit-added tests (D2 evidence-identity
@@ -112,3 +157,29 @@ python -m unittest python/tests/test_worker.py
 
 Or run `npm test`, which includes `Parity.test.ts` spawning the worker
 directly.
+
+## Hygiene note (2026-12-14)
+
+Removed `tests/debug-restart.test.ts` and `tests/debug-restart2.test.ts`:
+debug-phase duplicates (console-logging, repo-`data/` writes) of the
+restart/dedup regression tests that already live in
+`tests/CuriositySystem.test.ts`. Historical full-suite counts above
+(335/377/455) predate this removal; a future full run will show two fewer
+tests from these files. Tracked generated test databases under `data/`
+(`prediction-test-*/`, `test-curiosity/`, `test-motivation/`) were also
+removed from the working tree and are now covered by `.gitignore`; tests
+recreate them on each run. Targeted in-memory suites were re-run after the
+cleanup (DecisionSystem/OutcomeEvaluator/EvidenceRetriever); the full suite
+was not re-run because it rewrites tracked database artifacts.
+
+## Language-model evaluation (planned — no tests yet)
+
+There are no LLM tests, benchmarks, datasets, or checkpoints in this
+repository. Under roadmap v2 / `docs/MODEL_DEVELOPMENT.md`, LLM-0 will define
+Arcon-specific benchmarks and compare `Qwen/Qwen3-1.7B-Base` against its
+untouched base; LLM-3 will maintain fixed, versioned evaluation (identity
+consistency, language quality, tool-call accuracy, grounded factuality,
+hallucination rate, safety boundaries, latency/VRAM) with promotion only on
+measurable improvement. Do not record benchmark numbers until they are
+actually measured with a documented configuration. The `npm test` suite
+above covers only the TypeScript cognitive runtime (through M14c-A).

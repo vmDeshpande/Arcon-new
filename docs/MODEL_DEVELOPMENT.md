@@ -1,15 +1,27 @@
 # Arcon Model Development
 
-Status: **planned**. No model has been downloaded, fine-tuned, evaluated, or
-integrated yet. This document describes the intended sequence only.
+Status: **experimental pilot executed (2026-12-15) — LLM-0+ pilot, not
+LLM-1**. A first QLoRA adapter (`arcon-identity-pilot`) was trained on a
+74-example reviewed bootstrap dataset and measured against the untouched
+base model, then connected in shadow mode through a persistent NDJSON
+worker for five pre-registered cognitive scenarios. Results are mixed and
+recorded honestly (proposals 4/5 grounded on held-out prompts vs base 0/5;
+free-form English still loops/truncates and two held-out architecture
+facts were inverted). The adapter is an experimental artifact and must
+not be promoted. See `docs/experiments/LLM0_TRAINING_REPORT.md` and
+`docs/experiments/LLM_COGNITIVE_INTEGRATION.md`. LLM-1/LLM-2/LLM-3 and
+M14c-B/M14c-F acceptance criteria are **not** met by this pilot.
 
 Authoritative sources: `docs/ARCON_CORE_PRINCIPLE_v2.md` and
 `docs/ARCON_ROADMAP_v2.md` (§§11–14, 19–21). Milestone numbering here follows
 the roadmap exactly; do not renumber.
 
-Second source of truth for claims: the current TypeScript runtime has no
-language model (`src/` contains no model code). Anything below marked
-LLM-0–LLM-3/M15/M16/M17 is future work until its acceptance criteria pass.
+Second source of truth for claims: the TypeScript runtime now contains a
+shadow-mode adapter + transport (`src/llm/`, disabled by default) that can
+only propose validated structured output; the deterministic pipeline
+remains authoritative and works unchanged with the model absent. Anything
+below marked LLM-1–LLM-3/M15/M16/M17 remains future work until its
+acceptance criteria pass.
 
 ## 1. Selected foundation-model candidate
 

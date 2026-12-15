@@ -1,0 +1,65 @@
+{
+  "dataset_version": "0.2.0",
+  "created": "2026-12-15",
+  "generation": "synthetic human-authored pairs derived from authoritative v2 docs and implemented TypeScript contracts; no model-generated targets used; no private conversations; no chain-of-thought traces",
+  "total_examples": 74,
+  "splits": {
+    "train": 43,
+    "validation": 17,
+    "test": 14
+  },
+  "split_policy": "stratified by category, target ~70/15/15 adjusted so every category is represented in validation and test; the five fixed cognitive scenarios are excluded from all splits",
+  "categories": {
+    "arcon_identity": {
+      "train": 11,
+      "validation": 4,
+      "test": 3
+    },
+    "natural_conversation": {
+      "train": 11,
+      "validation": 4,
+      "test": 3
+    },
+    "cognitive_architecture": {
+      "train": 9,
+      "validation": 4,
+      "test": 3
+    },
+    "structured_proposal": {
+      "train": 12,
+      "validation": 5,
+      "test": 5
+    }
+  },
+  "provenance_types": [
+    "authoritative_document",
+    "implementation_code",
+    "synthetic_generated"
+  ],
+  "reviewed_count": 74,
+  "source_documents": [
+    "docs/ARCON_CORE_PRINCIPLE_v2.md",
+    "docs/ARCON_ROADMAP_v2.md",
+    "docs/COGNITIVE_ARCHITECTURE.md",
+    "docs/MODEL_DEVELOPMENT.md",
+    "src/cognition/association/AssociativeMemory.ts",
+    "src/cognition/decision/types.ts",
+    "src/cognition/goals/GoalSystem.ts",
+    "src/cognition/prediction/PredictionSystem.ts",
+    "src/cognition/reasoning/EvidenceRetriever.ts",
+    "src/core/types.ts",
+    "src/llm/adapter.ts",
+    "src/memory/MemoryConsolidation.ts",
+    "src/memory/PatternStore.ts",
+    "synthetic_scenario"
+  ],
+  "file_sha256": {
+    "train.jsonl": "e7bc3d267e29104a0df3ffef1d990bd35378315192685e68bee76e9bcf79029a",
+    "validation.jsonl": "450e81cb2d02c486739d0d6202b6e1f79e17c50ae9b13185f1f36368ccc1bf04",
+    "test.jsonl": "407712cc95f6a374a98de37f875021f04a49e99bd38b4bb0f81914584a4ecb87"
+  },
+  "notes": [
+    "Proposal examples embed the serialized context in the user turn; cited evidence ids are validated to exist in that context.",
+    "proposed_intention values are real CandidateActionType values from src/cognition/decision/types.ts, or abstain."
+  ]
+}

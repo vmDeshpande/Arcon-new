@@ -9,10 +9,12 @@ yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 
-# Python
-python/.venv/
-python/venv/
-__pycache__/
+# Python virtual environments (any location in the tree)
+**/.venv/
+**/venv/
+
+# Python bytecode and caches
+**/__pycache__/
 *.py[cod]
 .pytest_cache/
 .mypy_cache/
@@ -49,3 +51,11 @@ data/debug-*.db
 
 # keep data dir
 !data/.gitkeep
+
+# ML workspace (ml/arcon-slm): never commit environments, weights or
+# training outputs. Scripts, configs, reviewed datasets and reports stay
+# version-controllable. The smoke adapter is a local artifact only.
+ml/arcon-slm/.venv/
+ml/arcon-slm/outputs/
+*.safetensors
+probe_stderr.log

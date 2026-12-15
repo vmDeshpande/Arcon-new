@@ -172,14 +172,26 @@ recreate them on each run. Targeted in-memory suites were re-run after the
 cleanup (DecisionSystem/OutcomeEvaluator/EvidenceRetriever); the full suite
 was not re-run because it rewrites tracked database artifacts.
 
-## Language-model evaluation (planned — no tests yet)
+## Language-model evaluation (LLM-0+ pilot executed 2026-12-15)
 
-There are no LLM tests, benchmarks, datasets, or checkpoints in this
-repository. Under roadmap v2 / `docs/MODEL_DEVELOPMENT.md`, LLM-0 will define
-Arcon-specific benchmarks and compare `Qwen/Qwen3-1.7B-Base` against its
-untouched base; LLM-3 will maintain fixed, versioned evaluation (identity
-consistency, language quality, tool-call accuracy, grounded factuality,
-hallucination rate, safety boundaries, latency/VRAM) with promotion only on
-measurable improvement. Do not record benchmark numbers until they are
-actually measured with a documented configuration. The `npm test` suite
-above covers only the TypeScript cognitive runtime (through M14c-A).
+Mocked shadow-mode/transport tests are part of `npm test`
+(`tests/ShadowMode.test.ts`, 13 tests, no GPU/model required). The actual
+pilot evaluation lives in `ml/arcon-slm/` and is run explicitly, never by
+`npm test`:
+
+```bash
+ml\arcon-slm\.venv\Scripts\python.exe ml\arcon-slm\scripts\validate_dataset.py
+ml\arcon-slm\.venv\Scripts\python.exe ml\arcon-slm\scripts\test_arcon_format.py
+ml\arcon-slm\.venv\Scripts\python.exe ml\arcon-slm\scripts\evaluate.py --mode base --out ml\arcon-slm\outputs\eval_base.json
+ml\arcon-slm\.venv\Scripts\python.exe ml\arcon-slm\scripts\evaluate.py --mode adapted --out ml\arcon-slm\outputs\eval_adapted.json
+npx tsx ml/arcon-slm/experiments/run_shadow_scenarios.ts
+```
+
+Verified 2026-12-15: full TypeScript suite **490 tests passing** (477
+pre-existing + 13 shadow-mode); Python worker tests pass
+(`python/.venv/Scripts/python.exe -m unittest discover -s tests`, run from
+`python/`); `npm run dev` starts with no ML dependency loaded. Pilot
+results and honest failure analysis:
+`docs/experiments/LLM0_TRAINING_REPORT.md`,
+`docs/experiments/LLM_COGNITIVE_INTEGRATION.md`. LLM-3's fixed versioned
+benchmark harness remains future work.

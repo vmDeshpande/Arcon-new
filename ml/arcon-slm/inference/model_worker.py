@@ -29,8 +29,8 @@ PROPOSAL_INSTRUCTION = (
     "Use exactly these fields: schemaVersion, observation_summary, proposed_intention, "
     "supporting_evidence_ids, missing_information, abstain, rationale. "
     "proposed_intention must be one of the candidate types supplied in the context or \"abstain\". "
-    "supporting_evidence_ids must only use evidence references supplied in the context. "
-    "If evidence is insufficient or contradictory, abstain.\nContext: "
+    "supporting_evidence_ids must only use compact evidence references (E1, E2, ...) supplied in the context. "
+    "Cite at most 2 evidence references. If evidence is insufficient or contradictory, abstain.\nContext: "
 )
 
 _state = {"tok": None, "model": None, "adapter": None, "loaded_at": None}

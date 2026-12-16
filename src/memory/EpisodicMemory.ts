@@ -59,6 +59,13 @@ export interface EpisodeQueryOptions {
   limit?: number;
 }
 
+export interface EpisodesAfterTimestampResult {
+  episodes: Episode[];
+  scannedRowCount: number;
+  malformedDroppedCount: number;
+  hasMore: boolean;
+}
+
 const DEFAULT_LIMIT = 100;
 
 export class EpisodicMemory {
@@ -266,6 +273,67 @@ export class EpisodicMemory {
       if (episode) episodes.push(episode);
     }
     return episodes;
+  }
+
+  // Bounded strict-after range scan for temporal consumers (M14c-B).
+  //
+  // Only rows with timestamp strictly greater than `cutoff` match, ordered by
+  // (timestamp ASC, id ASC) — the same deterministic secondary key as
+  // getByTimestampRange. The scan fetches at most `limit + 1` raw rows at the
+  // storage layer so callers can distinguish an exact fit from truncation:
+  // `hasMore` is true when the probe row exists, meaning eligible stored rows
+  // beyond `limit` may have been omitted from `episodes`. `episodes` holds at
+  // most `limit` valid episodes. Unlike the older query methods, malformed
+  // rows in the scanned window are counted in `malformedDroppedCount` instead
+  // of being silently omitted: a row counts as malformed when its stored
+  // JSON cannot be deserialized or its timestamp column is not a finite
+  // number. Callers must still treat any positive malformed count as
+  // incomplete history — the dropped rows cannot be reconstructed here.
+  getEpisodesAfterTimestamp(
+    cutoff: number,
+    options: EpisodeQueryOptions = {},
+  ): EpisodesAfterTimestampResult {
+    if (typeof cutoff !== "number" || !Number.isFinite(cutoff)) {
+      throw new Error("Cutoff timestamp must be a finite number.");
+    }
+
+    const limit = this.normalizeLimit(options.limit);
+    const rows = this.db
+      .prepare(
+        `
+      SELECT id, timestamp, modality, observation, pattern_id,
+             attention, prediction, learning, source, metadata, created_at
+      FROM episodes
+      WHERE timestamp > ?
+      ORDER BY timestamp ASC, id ASC
+      LIMIT ?
+    `,
+      )
+      .all(cutoff, limit + 1) as StoredEpisodeRow[];
+
+    const episodes: Episode[] = [];
+    let malformedDroppedCount = 0;
+    for (const row of rows) {
+      const episode = this.deserializeEpisodeSafe(row);
+      if (
+        episode === null ||
+        typeof episode.timestamp !== "number" ||
+        !Number.isFinite(episode.timestamp)
+      ) {
+        malformedDroppedCount += 1;
+        continue;
+      }
+      if (episodes.length < limit) {
+        episodes.push(episode);
+      }
+    }
+
+    return {
+      episodes,
+      scannedRowCount: rows.length,
+      malformedDroppedCount,
+      hasMore: rows.length > limit,
+    };
   }
 
   private deserializeEpisodeSafe(row: StoredEpisodeRow): Episode | null {

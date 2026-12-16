@@ -122,6 +122,18 @@ export class NdjsonModelTransport implements ProposalTransport {
     });
   }
 
+  /** Propose with an arbitrary (e.g. compact-ref) context object payload. */
+  async proposeRaw(ctx: unknown, maxNewTokens?: number): Promise<{ text: string; latencyMs?: number }> {
+    return this.serialized(async () => {
+      const started = Date.now();
+      const resp = await this.request("propose", { context: ctx, maxNewTokens: maxNewTokens ?? this.maxNewTokens });
+      if (!resp.success) throw new Error(`model worker propose failed: ${resp.error ?? "unknown error"}`);
+      const text = resp.payload?.text;
+      if (typeof text !== "string") throw new Error("model worker response missing payload.text");
+      return { text, latencyMs: resp.payload?.latencyMs ?? Date.now() - started };
+    });
+  }
+
   async shutdown(): Promise<void> {
     if (!this.process) return;
     const proc = this.process;

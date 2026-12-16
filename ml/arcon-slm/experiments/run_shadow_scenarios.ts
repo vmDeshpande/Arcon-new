@@ -21,10 +21,13 @@ import { Arcon } from "../../../src/core/Arcon.js";
 import type { Observation } from "../../../src/core/types.js";
 import type { ReasoningResult } from "../../../src/cognition/reasoning/types.js";
 import {
-  ShadowModeSession,
   buildCognitiveContext,
   type CognitiveContext,
 } from "../../../src/llm/adapter.js";
+import {
+  resolveCompactProposal,
+  toCompactContext,
+} from "../../../src/llm/contextSerializer.js";
 import { NdjsonModelTransport } from "../../../src/llm/transport.js";
 import { SCENARIOS } from "./scenarios.js";
 
@@ -36,6 +39,8 @@ const adapterArg = argv.indexOf("--adapter");
 const adapterPath = adapterArg >= 0 ? argv[adapterArg + 1] : join(repoRoot, "ml", "arcon-slm", "outputs", "arcon-identity-pilot");
 const outArg = argv.indexOf("--out");
 const outPath = outArg >= 0 ? argv[outArg + 1] : join(repoRoot, "ml", "arcon-slm", "outputs", "scenario_results.json");
+const labelArg = argv.indexOf("--label");
+const adaptedLabel = labelArg >= 0 ? argv[labelArg + 1]! : "adapted";
 
 interface ScenarioRun {
   scenario: string;
@@ -155,23 +160,53 @@ async function runVariant(label: string, adapter: string | null, runs: ScenarioR
     await transport.initialize();
     console.error(`[${label}] worker initialized`);
     for (const run of runs) {
-      let rawText: string | null = null;
-      const recordingTransport = {
-        propose: async (c: CognitiveContext) => {
-          const out = await transport.propose(c);
-          rawText = out.text;
-          return out;
-        },
-      };
-      const session = new ShadowModeSession({ enabled: true, transport: recordingTransport });
+      // v0.3+ protocol: model sees compact refs; TS resolves E# -> original
+      // refKeys and validates with the strict validator (fail closed).
+      const compact = toCompactContext(run.context);
       const deterministic = run.finalMarker.candidateType as never;
-      const result = await session.propose(run.context, deterministic);
+      let rawText: string | null = null;
+      let shadow: Record<string, unknown>;
+      try {
+        const out = await transport.proposeRaw(compact.context);
+        rawText = out.text;
+        const resolved = resolveCompactProposal(out.text, compact.refMap, run.context);
+        if (resolved.ok) {
+          shadow = {
+            status: "accepted",
+            deterministicCandidateType: deterministic,
+            proposal: resolved.proposal,
+            compactProposal: resolved.compactProposal,
+            agreesWithDeterministic: resolved.proposal.proposed_intention === deterministic,
+            latencyMs: out.latencyMs,
+          };
+        } else {
+          shadow = {
+            status: "rejected",
+            deterministicCandidateType: deterministic,
+            proposal: null,
+            reason: resolved.reason,
+            agreesWithDeterministic: null,
+            latencyMs: out.latencyMs,
+          };
+        }
+      } catch (err) {
+        shadow = {
+          status: "transport_error",
+          deterministicCandidateType: deterministic,
+          proposal: null,
+          reason: err instanceof Error ? err.message : String(err),
+          agreesWithDeterministic: null,
+        };
+      }
       run.variants[label] = {
-        shadow: result,
+        shadow,
         rawText,
-        log: session.getLog(),
+        compactContext: compact.context,
+        refMap: compact.refMap,
+        warnings: compact.warnings,
+        log: [{ status: shadow.status, reason: (shadow.reason as string | undefined) ?? null }],
       };
-      console.error(`[${label}] ${run.scenario}: ${result.status}${result.status === "accepted" || result.status === "rejected" ? ` agrees=${result.agreesWithDeterministic}` : ""}`);
+      console.error(`[${label}] ${run.scenario}: ${shadow.status as string}`);
     }
   } finally {
     await transport.shutdown();
@@ -184,7 +219,7 @@ async function main() {
     console.error(`[deterministic] ${r.scenario}: patterns=${r.distinctPatterns} final=${r.finalMarker.candidateType} semantic=${r.semantic.length}`);
   }
   if (!skipBase) await runVariant("base", null, runs);
-  await runVariant("adapted", adapterPath, runs);
+  await runVariant(adaptedLabel, adapterPath, runs);
 
   const { writeFileSync } = await import("node:fs");
   writeFileSync(outPath, JSON.stringify({ generatedFrom: "run_shadow_scenarios.ts", adapterPath, runs }, null, 2));

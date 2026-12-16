@@ -1,0 +1,50 @@
+{
+  "dataset_version": "0.3.0",
+  "created": "2026-12-16",
+  "source_revision": "86f311871acdeadc5f2f0a08bd48ce6328df9e99",
+  "generation": "synthetic human-authored pairs from verified current source/docs; no model-generated targets; no private data; no chain-of-thought",
+  "total_examples": 74,
+  "splits": {
+    "train": 49,
+    "validation": 15,
+    "test": 10
+  },
+  "split_policy": "stratified by category; five pre-registered cognitive scenarios excluded from all splits (leakage-checked)",
+  "categories": {
+    "architecture_fact_contrast": {
+      "train": 17,
+      "validation": 5,
+      "test": 3
+    },
+    "eligible_ineligible_proposal": {
+      "train": 13,
+      "validation": 3,
+      "test": 3
+    },
+    "structured_output": {
+      "train": 3,
+      "validation": 1,
+      "test": 1
+    },
+    "termination_instruction": {
+      "train": 9,
+      "validation": 3,
+      "test": 2
+    },
+    "identity_conversation": {
+      "train": 7,
+      "validation": 3,
+      "test": 1
+    }
+  },
+  "file_sha256": {
+    "train.jsonl": "bbdd6e8e18424c3fb762883e0d7b7c6da8babb4107126abc17b57a7ae6f63344",
+    "validation.jsonl": "d49a8553884a376b2d4a9f9220212ad3fc43ff74ceaacc8d7b2045d6f36e9572",
+    "test.jsonl": "be43612ccbbeae306adee56a0c1c8f5d138d963a0d0d793cee9615bd0c6a7e42"
+  },
+  "reviewed_count": 74,
+  "notes": [
+    "Proposal examples use compact refs E1.. with candidates carrying eligibility; targets cite only supplied refs and eligible types or abstain.",
+    "v0.2 dataset preserved untouched at ml/arcon-slm/datasets/."
+  ]
+}

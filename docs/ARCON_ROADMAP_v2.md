@@ -1,11 +1,11 @@
 # Arcon Development Roadmap
 
-## Post-M14c-A: Cognitive Runtime, Foundation-Model Adaptation, and Arcon Language Intelligence
+## Post-M14c-B: Cognitive Runtime, Foundation-Model Adaptation, and Arcon Language Intelligence
 
 **Roadmap version:** 2.0\
 **Date:** 14 December 2026\
 **Repository:** `Arcon-new`\
-**Current milestone:** M14c-A completed --- `READY FOR M14c-B`\
+**Current milestone:** M14c-B completed --- `READY FOR M14c-C`\
 **Development philosophy:** Beta First, Sophistication Later
 
 ------------------------------------------------------------------------
@@ -102,7 +102,7 @@ this version of the core principle.
 
 ## 2. Where we are now
 
-### Completed foundation: M1--M14c-A
+### Completed foundation: M1--M14c-B
 
 The existing architecture includes:
 
@@ -117,6 +117,11 @@ The existing architecture includes:
 -   M14b DecisionSystem and OutcomeEvaluator.
 -   M14c-A CognitiveRuntimeAdapter integrated after the existing goal
     lifecycle.
+-   M14c-B TemporalEvidenceAdapter: bounded strict-after-cutoff retrieval
+    over EpisodicMemory with validated timestamps, deterministic
+    (timestamp, id) ordering, malformed-row counting, and honest
+    contiguous/filtered/unknown continuity (see
+    `docs/experiments/M14C_B_TEMPORAL_EVIDENCE_REPORT.md`).
 
 M14c-A currently: - Reuses the already-recorded episode. - Retrieves
 bounded evidence. - Runs bundle-supported reasoning operations. -
@@ -125,13 +130,16 @@ Generates and selects internal decision candidates. - Writes marker-only
 failures from the normal observation return path. - Does not execute
 intentions, create goals, or evaluate pending outcomes.
 
-**Current next implementation step: M14c-B.**
+**Current next implementation step: M14c-C.**
 
-The M14c-A report records 24 targeted tests and 132 related regression
-tests passing. The full 455-test suite was not rerun because it modifies
-tracked test database artifacts. Repository-wide TypeScript diagnostics
-remain existing technical debt; M14c-A reported zero semantic errors in
-its own files.
+The M14c-B run records 40 new TemporalEvidenceAdapter tests plus 184
+related regression tests passing (EpisodicMemory, DecisionSystem,
+OutcomeEvaluator, EvidenceRetriever, ReasoningEngine,
+CognitiveRuntimeAdapter/Integration, FailureIsolation; temp/in-memory
+databases only). The full suite was not rerun because it modifies tracked
+test database artifacts. Repository-wide TypeScript diagnostics remain
+existing technical debt (778 with `npx tsc --noEmit --skipLibCheck`);
+M14c-B reported zero semantic errors in its own files.
 
 Before each new milestone, inspect the actual repository state. Do not
 assume the remote repository contains the uncommitted local work.
@@ -1031,10 +1039,14 @@ turn provisional limits into permanent requirements without measurement.
 
 ## 24. Current next milestone
 
-**M14c-B --- Temporal Evidence Adapter**
+**M14c-C --- Pending decision lifecycle**
 
-The next implementation should focus exclusively on obtaining bounded,
-chronological, trustworthy evidence for pending decision evaluation.
+M14c-B is complete: `TemporalEvidenceAdapter` supplies bounded,
+strictly-after-cutoff, deterministically ordered episodes with honest
+contiguous/filtered/unknown continuity (see
+`docs/experiments/M14C_B_TEMPORAL_EVIDENCE_REPORT.md`). M14c-C should retain
+selected decisions within bounded in-memory state and feed genuinely later
+temporal evidence into `OutcomeEvaluator` using that contract.
 
 The LLM-0 base-model research can be prepared in parallel at the
 design/experiment-infrastructure level after the relevant interfaces

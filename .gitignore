@@ -57,5 +57,6 @@ data/debug-*.db
 # version-controllable. The smoke adapter is a local artifact only.
 ml/arcon-slm/.venv/
 ml/arcon-slm/outputs/
+ml/arcon-slm/runs/
 *.safetensors
 probe_stderr.log

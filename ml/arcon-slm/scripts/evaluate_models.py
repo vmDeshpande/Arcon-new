@@ -55,8 +55,8 @@ def proposal_checks(ref_answer, raw):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--candidate", choices=["base", "v02", "v03"], required=True)
-    ap.add_argument("--adapter", default=None, help="adapter path (required for v03; default v0.2 path for v02)")
+    ap.add_argument("--candidate", choices=["base", "v02", "v03", "v04"], required=True)
+    ap.add_argument("--adapter", default=None, help="adapter path (required for v03/v04; default v0.2 path for v02)")
     ap.add_argument("--test", default=r"C:\Projects\Arcon-new\ml\arcon-slm\datasets\v0.3\test\test.jsonl")
     ap.add_argument("--out", required=True)
     ap.add_argument("--max-new-tokens", type=int, default=256)
@@ -72,9 +72,9 @@ def main():
     adapter = None
     if args.candidate == "v02":
         adapter = args.adapter or r"C:\Projects\Arcon-new\ml\arcon-slm\outputs\arcon-identity-pilot"
-    elif args.candidate == "v03":
+    elif args.candidate in ("v03", "v04"):
         if not args.adapter:
-            raise SystemExit("--adapter required for v03")
+            raise SystemExit(f"--adapter required for {args.candidate}")
         adapter = args.adapter
 
     tok = AutoTokenizer.from_pretrained(BASE_PATH, use_fast=True)
@@ -103,13 +103,13 @@ def main():
         new_ids = out[0][prompt_tokens:].tolist()
         text = tok.decode(new_ids, skip_special_tokens=True).strip()
         terminated = bool(new_ids) and new_ids[-1] in (IM_END_ID, EOS_ID)
-        rec = {"id": e["id"], "category": e["category"], "subcategory": e.get("subcategory"),
+        rec = {"id": e["id"], "category": e.get("category"), "subcategory": e.get("subcategory"),
                "prompt_tokens": prompt_tokens, "output_tokens": len(new_ids),
                "terminated": terminated, "repetition_4gram": repetition_ratio(new_ids),
                "latency_s": round(time.time() - t1, 2), "output": text, "reference": ref}
-        if e["category"] == "eligible_ineligible_proposal":
+        if e.get("category") == "eligible_ineligible_proposal":
             rec["checks"] = proposal_checks(json.loads(ref), text)
-        elif e["category"] == "structured_output" and e.get("subcategory") == "compact_two_refs":
+        elif e.get("category") == "structured_output" and e.get("subcategory") == "compact_two_refs":
             rec["checks"] = proposal_checks(json.loads(ref), text)
         else:
             rec["checks"] = {"exact_match": text == ref.strip()}

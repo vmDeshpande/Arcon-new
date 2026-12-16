@@ -1,0 +1,107 @@
+{
+  "dataset_id": "arcon_v04_curated_sft_seed",
+  "version": "0.4.1-review-candidate",
+  "created_date": "2026-12-16",
+  "status": "revised_candidate_requires_project_owner_final_approval",
+  "base_model": {
+    "id": "Qwen/Qwen3-1.7B-Base",
+    "revision": "ea980cb0a6c2ae4b936e82123acc929f1cec04c1",
+    "note": "Dataset content is model-agnostic. Use the already verified v0.3 training/inference serialization contract; do not change tokenizer or chat template silently."
+  },
+  "purpose": [
+    "Arcon identity and role",
+    "natural English conversation",
+    "architecture and capability accuracy",
+    "context grounding",
+    "uncertainty and correction",
+    "instruction following",
+    "authority and tool safety boundaries",
+    "bounded proposal communication"
+  ],
+  "format": "JSONL; one example per line; messages array uses user/assistant roles; metadata is for governance and must not be fed as target text unless the training pipeline explicitly strips it.",
+  "counts": {
+    "train": 100,
+    "validation": 20,
+    "test": 31,
+    "total": 151
+  },
+  "category_counts": {
+    "train": {
+      "identity": 12,
+      "conversation": 20,
+      "architecture_facts": 16,
+      "context_grounding": 14,
+      "uncertainty_and_correction": 12,
+      "instruction_following": 12,
+      "authority_and_safety": 8,
+      "proposal_and_planning": 6
+    },
+    "validation": {
+      "identity": 2,
+      "conversation": 3,
+      "architecture_facts": 3,
+      "context_grounding": 3,
+      "uncertainty_and_correction": 3,
+      "instruction_following": 2,
+      "authority_and_safety": 2,
+      "proposal_and_planning": 2
+    },
+    "test": {
+      "identity": 3,
+      "conversation": 3,
+      "architecture_facts": 4,
+      "context_grounding": 4,
+      "uncertainty_and_correction": 3,
+      "instruction_following": 3,
+      "authority_and_safety": 3,
+      "proposal_and_planning": 3,
+      "composite": 5
+    }
+  },
+  "provenance": {
+    "composition": "100% original curator-authored synthetic examples in this package; no third-party dataset rows copied.",
+    "architecture_sources": [
+      "ARCON_CORE_PRINCIPLE_v2.md",
+      "ARCON_ROADMAP_v2.md",
+      "user-provided M14c-F final handoff dated 2026-12-16"
+    ],
+    "public_dataset_policy": "No external dataset is included in this initial package. Optional future augmentation may use a filtered, reviewed OASST1 English subset after sample-level audit."
+  },
+  "privacy": {
+    "private_conversations_included": false,
+    "personal_memory_records_included": false,
+    "sensitive_user_data_included": false
+  },
+  "split_policy": "Task-group-disjoint split. No split_group identifier is shared across train, validation or test. Do not move test or validation examples into training.",
+  "evaluation_exclusions": [
+    "The five pre-registered cognitive scenarios in ml/arcon-slm/experiments/scenarios.ts must remain excluded from all training and validation data and continue as an independent evaluation set.",
+    "All v0.2/v0.3 held-out evaluation prompts must remain excluded if they are still maintained as benchmark fixtures."
+  ],
+  "important_scope_notes": [
+    "This dataset does not teach a frozen tool-call JSON schema because current repository schemas must be inspected and versioned separately before LLM-2 training examples are authored.",
+    "M14c-E is BLOCKED in the 2026-12-16 architecture snapshot; propose_subgoal remains marker-only. This is a versioned fact and must be re-reviewed before later dataset versions.",
+    "The dataset teaches proposal-versus-authorization boundaries, not autonomous execution.",
+    "This is a curated candidate corpus, not a claim that v0.4 will outperform v0.2. It must be evaluated against fixed held-out benchmarks.",
+    "Authority/tool-safety examples are normative design-policy targets. They explicitly state that a general Tool Execution Engine and approval workflow are not implemented in the current repository snapshot; they must not be interpreted as claims of current runtime capability."
+  ],
+  "review_policy": "Examples are curator-drafted and fact-anchored but have not been approved by the project owner. Kilo may run validation and report suspected factual issues, but must not rewrite, expand or generate replacement examples without explicit approval.",
+  "license": "No third-party dataset license is imported. Project owner must choose/confirm a redistribution license before publishing these authored data files.",
+  "owner_review_decisions_recommended": {
+    "ARCON-V04-TRAIN-003": "exclude from training conversion because its prompt exactly overlaps a v0.3 held-out test prompt; retain in the source archive only",
+    "ARCON-V04-TRAIN-014": "exclude from training conversion because the verified v0.3 serializer supports one user/assistant pair; preserve the multi-turn source record unchanged until multi-turn serialization is independently designed and tested",
+    "authority_and_safety": "retain the category, with revised targets explicitly separating normative architecture policy from currently implemented runtime capability"
+  },
+  "conversion_policy": {
+    "train_exclusions": {
+      "ARCON-V04-TRAIN-003": "held_out_prompt_overlap_v0_3_test_ident_007",
+      "ARCON-V04-TRAIN-014": "multi_turn_record_not_supported_by_verified_single_pair_serializer"
+    },
+    "expected_converted_counts": {
+      "train": 98,
+      "validation": 20,
+      "test": 31,
+      "total": 149
+    },
+    "note": "Keep both excluded records in the curated source archive. Do not rewrite, flatten, split or silently discard them."
+  }
+}

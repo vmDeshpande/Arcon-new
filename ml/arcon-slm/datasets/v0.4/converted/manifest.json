@@ -1,0 +1,83 @@
+{
+  "dataset_version": "0.4.0-seed1-converted1",
+  "created": "2026-12-16",
+  "source": {
+    "curated_dir": "ml/arcon-slm/datasets/v0.4/curated",
+    "curated_file_sha256": {
+      "train.jsonl": "91e052002dabb226b5067a55e8ee936dbd7167905e336c77f42f483b90a1a02b",
+      "validation.jsonl": "5ac7053d81c85d1ec020027226375038f02fd5ce1049f4771dcbb48751a9bbb5",
+      "test.jsonl": "cb7c4640cd24e00576a37d6f863787297ccdfe76bacb638f438e1358972197c2"
+    },
+    "curated_manifest_counts": {
+      "train": 100,
+      "validation": 20,
+      "test": 31,
+      "total": 151
+    },
+    "note": "Curated sources are unmodified. Conversion strips governance metadata (records carry only id+messages), preserves order and message text verbatim, and applies the verified arcon_format single-pair contract."
+  },
+  "generation": "deterministic conversion by scripts/prepare_dataset_v04.py; no new, rewritten or paraphrased examples",
+  "total_examples": 149,
+  "splits": {
+    "train": 98,
+    "validation": 20,
+    "test": 31
+  },
+  "categories": {
+    "train": {
+      "architecture_facts": 16,
+      "authority_and_safety": 8,
+      "context_grounding": 14,
+      "conversation": 19,
+      "identity": 11,
+      "instruction_following": 12,
+      "proposal_and_planning": 6,
+      "uncertainty_and_correction": 12
+    },
+    "validation": {
+      "architecture_facts": 3,
+      "authority_and_safety": 2,
+      "context_grounding": 3,
+      "conversation": 3,
+      "identity": 2,
+      "instruction_following": 2,
+      "proposal_and_planning": 2,
+      "uncertainty_and_correction": 3
+    },
+    "test": {
+      "architecture_facts": 4,
+      "authority_and_safety": 3,
+      "composite": 5,
+      "context_grounding": 4,
+      "conversation": 3,
+      "identity": 3,
+      "instruction_following": 3,
+      "proposal_and_planning": 3,
+      "uncertainty_and_correction": 3
+    }
+  },
+  "file_sha256": {
+    "train.jsonl": "b70212574c53244749816aa746ee68130c44a26e43e35d40cce6708cf354b8a5",
+    "validation.jsonl": "f220556feb09f9cc6bd70008bc5d2689383cc1c0dbc385014e6a1a8b5b1ab1dc",
+    "test.jsonl": "df38296855e272ee1a5ea4999e332f5cceaffd585f0a369fdd4c0f57747e4837"
+  },
+  "excluded": [
+    {
+      "id": "ARCON-V04-TRAIN-003",
+      "split": "train",
+      "reason": "first user prompt exactly matches held-out evaluation prompt ident_007 in datasets\\v0.3\\test\\test.jsonl; held-out prompts must stay out of training/validation"
+    },
+    {
+      "id": "ARCON-V04-TRAIN-014",
+      "split": "train",
+      "reason": "multi-turn record (4 messages); verified serialization contract encodes exactly one user/assistant pair; later turns would be silently dropped"
+    }
+  ],
+  "split_policy": "curated split assignments preserved exactly; validation/test never merged into training; exclusions above are documented, not silent",
+  "reviewed_count": 0,
+  "notes": [
+    "Record categories/reasons live in the curated package and in this manifest's aggregates; converted records intentionally carry no governance metadata.",
+    "Exclusion of multi-turn and held-out-overlap records requires project-owner decision before any future re-inclusion.",
+    "v0.2 and v0.3 datasets/adapters are untouched by this conversion."
+  ]
+}

@@ -143,6 +143,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--candidates", default="base,v02")
     ap.add_argument("--adapter-v03", default=r"C:\Projects\Arcon-new\ml\arcon-slm\outputs\arcon-identity-pilot-v0.3")
+    ap.add_argument("--adapter-v04", default=r"C:\Projects\Arcon-new\ml\arcon-slm\outputs\arcon-identity-pilot-v0.4")
     ap.add_argument("--out", required=True)
     args = ap.parse_args()
     try:
@@ -161,7 +162,7 @@ def main():
     cases.append({"id": "diag_oversized_prompt", "kind": "oversized", "prompt": over})
 
     wanted = [c.strip() for c in args.candidates.split(",") if c.strip()]
-    adapters = {"base": None, "v02": V02_ADAPTER, "v03": args.adapter_v03}
+    adapters = {"base": None, "v02": V02_ADAPTER, "v03": args.adapter_v03, "v04": args.adapter_v04}
     payload = {
         "base_revision": BASE_REVISION,
         "decoding": {"do_sample": False, "max_new_tokens": 256, "eos_token_id": [IM_END_ID, EOS_ID],

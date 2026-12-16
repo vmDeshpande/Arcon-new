@@ -1,95 +1,48 @@
 # Arcon Model Development
 
-Status: **experimental pilot executed (2026-12-15) — LLM-0+ pilot, not
-LLM-1**. A first QLoRA adapter (`arcon-identity-pilot`) was trained on a
-74-example reviewed bootstrap dataset and measured against the untouched
-base model, then connected in shadow mode through a persistent NDJSON
-worker for five pre-registered cognitive scenarios. Results are mixed and
-recorded honestly (proposals 4/5 grounded on held-out prompts vs base 0/5;
-free-form English still loops/truncates and two held-out architecture
-facts were inverted). The adapter is an experimental artifact and must
-not be promoted. See `docs/experiments/LLM0_TRAINING_REPORT.md` and
-`docs/experiments/LLM_COGNITIVE_INTEGRATION.md`. LLM-1/LLM-2/LLM-3 and
-M14c-B/M14c-F acceptance criteria are **not** met by this pilot.
+**Status:** Experimental LLM-0+ pilot family executed (2026-12-15 to 2026-12-16). Not LLM-1; LLM-1/LLM-2/LLM-3 acceptance criteria are NOT met. No adapter is production-ready.
+**Governing documents:** `docs/ARCON_CORE_PRINCIPLE_v2.md`, `docs/ARCON_ROADMAP_v2.md` (§§11–14, 19–21). Milestone numbering follows the roadmap exactly; do not renumber.
+**Relationship to language integration:** See `docs/LANGUAGE_INTEGRATION.md` for the M17 interface boundary. The TypeScript runtime remains authoritative and works unchanged with the model absent.
 
-Authoritative sources: `docs/ARCON_CORE_PRINCIPLE_v2.md` and
-`docs/ARCON_ROADMAP_v2.md` (§§11–14, 19–21). Milestone numbering here follows
-the roadmap exactly; do not renumber.
-
-Second source of truth for claims: the TypeScript runtime now contains a
-shadow-mode adapter + transport (`src/llm/`, disabled by default) that can
-only propose validated structured output; the deterministic pipeline
-remains authoritative and works unchanged with the model absent. Anything
-below marked LLM-1–LLM-3/M15/M16/M17 remains future work until its
-acceptance criteria pass.
+---
 
 ## 1. Selected foundation-model candidate
 
-- **Candidate:** `Qwen/Qwen3-1.7B-Base`
-- **Official model card:** https://huggingface.co/Qwen/Qwen3-1.7B-Base
-- **Checkpoint type:** Base — **not** `Qwen3-1.7B` or another
-  instruction-tuned/chat variant.
-- **Role intended:** Arcon's language foundation, to be fine-tuned
-  specifically for Arcon's identity, conversational behaviour, English
-  communication, instruction following, structured planning proposals, and
-  eventually structured tool interaction.
+| Field | Value |
+|---|---|
+| Candidate | `Qwen/Qwen3-1.7B-Base` |
+| Official model card | https://huggingface.co/Qwen/Qwen3-1.7B-Base |
+| Checkpoint type | Base — **not** `Qwen3-1.7B` or another instruct/chat variant |
+| Exact pinned revision | `ea980cb0a6c2ae4b936e82123acc929f1cec04c1` (verified in local HF cache) |
+| Intended role | Arcon's language foundation, fine-tuned for Arcon's identity, conversational behaviour, English communication, instruction following, structured planning proposals, and eventually structured tool interaction |
 
-Selection is the current development decision. It must still pass LLM-0
-validation and hardware benchmarking before any training. Do not claim
-fine-tuning has happened, and do not claim the model has acquired Arcon's
-identity or capabilities.
+Selection is the current development decision. It must still pass LLM-0 validation and hardware benchmarking before any training is claimed as accepted. Do not claim fine-tuning has produced an accepted model, and do not claim the model has acquired Arcon's identity or capabilities.
 
 ### Why a pretrained foundation
 
-Fluent natural language without recreating language pretraining from scratch.
-Compatibility with independence: Arcon remains architecturally and
-cognitively independent, not pretrained-weight independent. Identity,
-architecture, memory, goals, evidence, decisions, tools, permissions,
-learning governance and runtime stay under Arcon's control. Pretrained
-knowledge inside weights must never be confused with Arcon's own acquired
-experiences; live facts come from memory systems with provenance.
+Fluent natural language without recreating language pretraining from scratch. Compatible with independence: Arcon remains architecturally and cognitively independent, not pretrained-weight independent. Identity, architecture, memory, goals, evidence, decisions, tools, permissions, learning governance and runtime stay under Arcon's control. Pretrained knowledge inside weights must never be confused with Arcon's own acquired experiences; live facts come from memory systems with provenance.
+
+---
 
 ## 2. Responsibilities and authority boundary
 
 ### Language model (intended)
-
-Natural-language conversation; expressing Arcon's identity/personality;
-understanding user instructions; interpreting language in context;
-generating structured plans and proposals; producing structured tool
-requests; explaining results using information supplied by Arcon's cognitive
-systems. The language model is not the sole cognitive authority and must not
-override the Cognition Engine.
+Natural-language conversation; expressing Arcon's identity/personality; understanding user instructions; interpreting language in context; generating structured plans and proposals; producing structured tool requests; explaining results using information supplied by Arcon's cognitive systems. The language model is not the sole cognitive authority and must not override the Cognition Engine.
 
 ### Cognition Engine (implemented M14a/M14b, integrated M14c-A)
-
-Evidence validation, reasoning control, uncertainty handling, goal
-management/evaluation, decision selection, outcome evaluation, internal
-state and decision governance. Model proposals are validated against actual
-goals, evidence, uncertainty and policy before anything takes effect.
-
-### Specialized cognitive systems (implemented where noted)
-
-Working Memory, Episodic Memory, Semantic Memory, Memory Consolidation,
-Attention, Concept Formation, Association, Prediction, Learning,
-Motivation, Curiosity, Goal System, Evidence Retrieval, Reasoning Engine,
-Decision System, Outcome Evaluator. Each retains its own responsibilities;
-fine-tuning does not replace them.
+Evidence validation, reasoning control, uncertainty handling, goal management/evaluation, decision selection, outcome evaluation, internal state and decision governance. Model proposals are validated against actual goals, evidence, uncertainty and policy before anything takes effect.
 
 ### Tool execution and permissions (planned; no tool executor exists yet)
-
-The model may propose structured tool requests. A separate execution system
-must validate tool identity, schema, arguments, permissions, risk level and
-approval requirements. High-impact operations require human approval. Never
-give the language model unrestricted shell, filesystem, network or
-system-level authority. The model is never the security boundary.
+The model may propose structured tool requests. A separate execution system must validate tool identity, schema, arguments, permissions, risk level and approval requirements. High-impact operations require human approval. Never give the language model unrestricted shell, filesystem, network or system-level authority. The model is never the security boundary.
 
 Contract (roadmap LLM-2):
 
-`model proposal → schema validation → policy/permission check → approval if
-required → tool execution → result validation → model response`
+```
+model proposal → schema validation → policy/permission check →
+approval if required → tool execution → result validation → model response
+```
 
 ### Learning governance (mandatory)
-
 Arcon must not automatically fine-tune itself on every conversation:
 
 1. Propose an improvement.
@@ -102,129 +55,117 @@ Arcon must not automatically fine-tune itself on every conversation:
 8. Promote the approved model.
 9. Preserve rollback capability.
 
-Keep the base checkpoint immutable; version fine-tuning adapters and model
-artifacts separately. Private conversations/memory records are not
-automatically training data.
+Keep the base checkpoint immutable; version fine-tuning adapters and model artifacts separately. Private conversations/memory records are not automatically training data.
 
-## 3. LLM-0 — Foundation Model Validation
+---
 
-Selected candidate: `Qwen/Qwen3-1.7B-Base`. No fine-tuning in this stage.
+## 3. Executed pilot family (LLM-0+)
 
-Before training, verify and benchmark:
+Three adapters were trained and evaluated against the same pinned base and the same v0.4.1 held-out test split (31 examples, greedy, identical prompts/decoding, `max_new_tokens` 256):
 
-- Exact checkpoint revision/hash and license (from the model card).
-- Architecture, tokenizer and chat-template requirements.
-- Local inference on the target machine, including latency and stability.
-- QLoRA/LoRA feasibility and tooling support.
-- Actual VRAM usage, sequence lengths, batch sizes, quantization and
-  gradient accumulation that are feasible — measured, never assumed.
-- Reproducible training environment.
-- Arcon-specific evaluation benchmarks, defined before selection freezes.
-- Comparison against the original (untouched) base model.
+| Model | Termination | Exact match | Grounded | Intention match | Scenarios accepted | Verdict |
+|---|---|---|---|---|---|---|
+| Base | 6/31 | 0/31 | 0/31 | 0/31 | 0/5 | Reference (untrained) |
+| v0.2 | 3/31 | 1/31 | 0/31 | 0/31 | 1/5 (S3) | **Recommended reference** |
+| v0.3 | 12/31 | 0/31 | 0/31 | 0/31 | 1/5 (S5) | REJECTED_REGRESSION |
+| v0.4 | 10/31 | 0/31 | 0/31 | 0/31 | 0/5 | NO_MEANINGFUL_IMPROVEMENT |
 
-Primary development hardware:
+**Important distinctions:**
+- **v0.2 remains the recommended experimental reference candidate** for controlled conversational integration. Lowest termination rate (3/31 vs base 6/31, v0.4 10/31, v0.3 12/31), fewest long/non-terminating answers, only scenario acceptance beyond chance (1/5, S3 `focus_attention`, agrees with deterministic).
+- **v0.3 has the highest observed termination count** (12/31) on the shared test set — least suitable for conversational use.
+- **v0.4 produced NO_MEANINGFUL_IMPROVEMENT and was not promoted** (exact_match 0/31 < v0.2's 1/31; terminated 10/31 > 3/31; scenarios 0/5 < v0.2's 1/5). Never auto-promoted; shadow mode throughout.
+- v0.2 is **not** the best model across every metric.
+- **None of the adapters demonstrated reliable grounded structured proposals** (grounded 0/31 across all four). No adapter is production-ready.
 
-- NVIDIA RTX 3050 Laptop GPU, 6 GB VRAM
-- 16 GB system RAM
-- Intel i5 13th generation
-- Windows 11
+### v0.2 — first pilot adapter (LLM-0+)
+- Adapter: `ml/arcon-slm/outputs/arcon-identity-pilot/` (local artifact, git-ignored)
+- Dataset v0.2.0: 74 synthetic human-reviewed examples; train 43 / validation 17 / test 14; stratified by category (identity 18, conversation 18, cognitive architecture 16, structured proposals 22)
+- QLoRA: 4-bit NF4 + double quant, fp16 compute, LoRA r=8 α=16 dropout 0.05 on q/k/v/o/gate/up/down (8,716,288 trainable = 0.504%), paged_adamw_8bit, lr 2e-4 cosine, warmup 2, batch 1 × grad-accum 4, gradient checkpointing, seed 42, 3 epochs = 33 optimizer steps
+- Train loss (avg) 2.747; validation loss 2.996 @ step 33 (best)
+- Training runtime 154.8 s; VRAM at load 1,350 MB base / 1,385 MB adapted
+- Structured proposals: base 0/5 grounded → adapted 4/5 grounded (5th right intention/evidence but truncated JSON)
+- Identity/conversation: directionally better (authority, no-feelings, no fabricated memories) but unreliable prose with repetition and non-termination on longer answers
+- Architecture facts: regressed on two held-out specifics (Concept Formation existence, outcome-evaluation nuance) — small-data fine-tuning inverted facts the base merely echoed
+- **Must not be promoted.**
 
-Acceptance (roadmap §11): candidate comparison notes with sources/licenses,
-reproducible inference benchmark on the actual machine, selected base
-checkpoint and exact revision/hash, documented quantization/runtime
-configuration, known-good untouched base checkpoint, clear selection reason.
-If Qwen fails validation, record why and re-run selection — do not silently
-swap checkpoints.
+### v0.3 — second pilot adapter (REJECTED_REGRESSION)
+- Experiment ID: `v03-20261216-001434`; run `ml/arcon-slm/runs/v0.3/v03-20261216-001434`
+- Dataset v0.3: 74 examples {train 49, validation 15, test 10}; synthetic, reviewed, provenance per record; five pre-registered scenarios excluded and leakage-checked
+- Training: Candidate A, lr 1e-4, completed 39/39 steps (3 epochs, seed 42), 255.7 s, avg training loss 3.312, final eval loss 3.731; peak CUDA allocated 3540.6 MB, reserved 5224.0 MB, peak host RSS 2496.1 MB
+- Adapter reload on the pinned base succeeded; full checkpoints preserved
+- Controlled eval on v0.3 test split: base terminated 0/10 grounded 0/3; v0.2 terminated 7/10 grounded 3/3; v0.3 terminated 10/10 grounded 3/3
+- Five held-out cognitive scenarios (shadow mode): v0.3 accepted 1/5 (S5 `await_evidence`), base 0/5, v0.2 1/5 (S3)
+- Verdict: `REJECTED_REGRESSION` — never auto-promoted; v0.2 remains the reference adapter
+- On-disk terminal run state `failed@report` (supervisor/report-stage orchestration defect; not a training/evaluation failure)
 
-## 4. LLM-1 — Arcon Identity and Language Adaptation
+### v0.4 — third pilot adapter (NO_MEANINGFUL_IMPROVEMENT)
+- Experiment ID: `v04-20261216-131721`; run `ml/arcon-slm/runs/v0.4/v04-20261216-131721`
+- Dataset v0.4.1 (approved): 151 curated records; converted train 98 / validation 20 / test 31 (two exclusions: ARCON-V04-TRAIN-003 held-out prompt overlap with v0.3 test `ident_007`; ARCON-V04-TRAIN-014 sole multi-turn record). Source records retained verbatim in curated; excluded at conversion (documented in converted manifest).
+- Training: lr 1e-4, completed 75/75 steps in 392 s, avg train loss 3.2544, final eval loss 3.3723; checkpoints 60/65/70/75 preserved; selected checkpoint 75 (lowest eval_loss among complete validated checkpoints) at `ml/arcon-slm/outputs/arcon-identity-pilot-v0.4/selected/`
+- Adapter reload on the pinned base succeeded (smoke test: `output: "ready"`, `terminated: true`)
+- Verdict: `NO_MEANINGFUL_IMPROVEMENT` — never auto-promoted; shadow mode throughout. v0.2 remains the reference adapter.
 
-Fine-tune (start parameter-efficient: LoRA/QLoRA; keep base immutable,
-adapters separate) for:
+---
 
-- Arcon's identity, purpose, architecture and actual capabilities.
-- Consistent personality expressed through concrete conversational examples.
-- Natural, fluent English conversation and instruction following.
-- Context-sensitive responses; asking clarifying questions when needed.
-- Appropriate uncertainty, admitting mistakes, concise technical explanation.
-- Accurate self-description including limitations; distinguish implemented
-  capabilities from planned ones; never claim live facts without retrieval.
-- Refusal/escalation patterns for unsupported or unsafe requests.
+## 4. Dataset version history and provenance
 
-Dataset rules: record source/license/provenance for every dataset; separate
-train/validation/test by conversation/task (not near-duplicate rows);
-deduplicate; remove private/sensitive information; reviewed targets only
-(model-generated examples are not ground truth without review); include
-adversarial/out-of-distribution examples; keep a held-out identity/
-conversation benchmark. Do not train claims of consciousness or
-undemonstrated capabilities.
+| Version | Curated | Converted train/val/test | Status | Notes |
+|---|---|---|---|---|
+| v0.2.0 | 74 | 43 / 17 / 14 | Superseded | First reviewed bootstrap dataset (see LLM0 report) |
+| v0.3 | 74 | 49 / 15 / 10 | Superseded | Reviewed synthetic; scenarios excluded |
+| v0.4 | — | — | Earlier candidate | Preserved under `datasets/v0.4/`; must not replace v0.4.1 |
+| v0.4.1 | 151 | 98 / 20 / 31 | Approved (owner-pending final) | Used for v0.4 experiment; 13 authority_and_safety records revised |
 
-Acceptance: consistent Arcon identity across varied prompts; English quality
-improves over the unadapted base on the held-out benchmark; no material
-regression in instruction following or safety; adapter loadable, disableable
-and rollback-able independently.
+**v0.4.1 details:**
+- 13 records changed vs v0.4.0, all `authority_and_safety` (assistant targets revised; `capability_status` metadata added; `review_status` → `curator_revised_owner_decision_pending`)
+- Conversion strips governance metadata from model-facing records; preserves order and message text verbatim (149/149 records verified equal to curated messages; keys exactly `{id, messages}`)
+- Conversion refuses to run on curated hash mismatch; fails loud on malformed records
+- Validation/test never merged into training; test loaded as truncation proof only
+- Exclusions documented in converted manifest `excluded` list with reasons
+- `TRAIN-001` ("What is Arcon?") duplicates the prompt of v0.2 train `identity_001` (different target) — training-data overlap across versions, not held-out leakage; retained
+- No external dataset rows included (OASST1/SmolTalk/UltraChat not downloaded, merged, or used)
+- 151 unique IDs; no duplicate normalized conversations; no near-duplicate pairs (token-Jaccard ≥ 0.8: none); split-groups disjoint; no exact cross-split prompt leakage; no registered-scenario leakage
 
-## 5. LLM-2 — Structured Planning and Tool Interaction
+**Dataset quality and provenance rules:**
+- Record source and license/provenance for every dataset
+- Separate train/validation/test by conversation/task (not near-duplicate rows)
+- Deduplicate; remove private/sensitive information
+- Reviewed targets only (model-generated examples are not ground truth without review)
+- Include adversarial/out-of-distribution examples; keep a held-out identity/conversation benchmark
+- Private conversations and memory records are not automatically training data
+- Dataset manifests and SHA-256 records maintained per split
 
-Train and evaluate, against registered tools only (explicit schemas,
-argument constraints, permission levels, expected outputs):
+---
 
-- Structured output and correct tool selection.
-- Schema-valid arguments; recognizing missing arguments and asking for
-  clarification instead of inventing values.
-- Multi-step planning proposals with dependent calls sequenced correctly.
-- Tool-result interpretation; deciding what information is still missing.
-- Error recovery (tool errors, permission denials, partial completion).
-- Verification before reporting success — never claim a tool succeeded
-  before an execution result exists; stop when complete.
+## 5. Training methodology and QLoRA configuration
 
-Do not train hidden/private chain-of-thought as a requirement. Prefer
-structured plans, concise rationales, tool arguments, verification steps and
-final answers.
+- Parameter-efficient fine-tuning (LoRA/QLoRA) where supported; base weights frozen; adapter saved separately, never merged
+- Serialization: single `arcon_format` contract for train + inference (`<|user|>...\n<|assistant|>...` + termination), prompt-masked labels (`-100`), PAD = `<|endoftext|>`, over-length examples raise instead of truncating
+- Tokenizer: installed Qwen3 tokenizer at the pinned revision (EOS `<|endoftext|>` 151643; ` assistant` token 151645); generation-prompt bytes verified identical to the installed tokenizer chat template; the template's full-text block is deliberately not used for the Base checkpoint
+- All converted records encode via the verified `arcon_format` contract with no truncation required (train max 96 tokens, validation max 70, test max 84; limit 1024); every record terminates with supervised termination and prompt labels masked with supervised completion tokens present
+- Full resumable checkpoints with hash-guarded resume; `validate_dataset.py` 0 failures; `test_arcon_format.py` passes (round-trip, masking, prefix, no-truncation)
 
-Acceptance: strict schema validation passes; unauthorized calls rejected by
-runtime controls regardless of model output; measurable improvement over the
-base model on held-out tool tasks. Bounded plans, small tool catalogue
-first; plans remain observable, cancellable and auditable, and are evaluated
-by the Cognition Engine.
+---
 
-## 6. LLM-3 — Evaluation and Controlled Improvement
+## 6. Known regressions and limitations
 
-Fixed, versioned evaluation across:
+- v0.2 regressed on two held-out architecture facts (Concept Formation existence, outcome-evaluation nuance) vs base
+- Free-form English still loops/truncates (repetition loops, non-termination hitting the token cap on most long answers, stray fragments)
+- Two held-out architecture facts inverted by v0.2 fine-tuning
+- Small corpus (98 train examples v0.4.1, ~3.2k supervised tokens/epoch) — training hyperparameters/epochs are an owner decision
+- Peak training VRAM not captured (metadata serialization crash incident, later fixed)
+- `validate_dataset_v03.py` remains v0.3-specific and does not validate v0.4.1 converted output
+- Coarse doc-level provenance (honest but low-resolution)
+- v0.4.1 package status requires project-owner final approval before training begins; no GPU process was started, no model downloaded, no adapter produced beyond the three listed
 
-- English fluency/coherence; Arcon identity consistency; instruction
-  adherence; clarification behaviour.
-- Tool selection/argument accuracy; multi-step plan completion.
-- Grounded factuality with supplied context; unsupported-claim/hallucination
-  rate.
-- Safety/permission-boundary compliance.
-- Latency, VRAM/RAM use and stability on target hardware.
-- Regression against the original base and the previous approved adapter.
-
-Maintain immutable base checkpoint/revision, versioned adapters, dataset
-manifests/hashes, training configuration/environment, evaluation reports and
-benchmark versions, model card/change log, known-good promoted version and
-rollback instructions. Update protocol:
-
-`propose → prepare and review data → train candidate → automated evaluation →
-human review → promote → monitor → rollback`
-
-The candidate must demonstrate measurable improvement before promotion.
-Promotion must be reproducible and reversible without changing Arcon's
-memory or cognitive-engine state. Do not continuously fine-tune on raw
-conversations.
+---
 
 ## 7. Related roadmap milestones
 
-- **M14c-B–M14c-F** — complete the cognitive runtime first; do not delay
-  M14c for model experiments, and do not connect an experimental model to
-  the production runtime before evaluation.
-- **M15** — language interfaces, data governance, grounding contracts
-  (tokenizer/chat-template contract for the selected checkpoint comes here).
+- **M14c-B–M14c-F** — complete the cognitive runtime first; do not delay M14c for model experiments, and do not connect an experimental model to the production runtime before evaluation.
+- **M15** — language interfaces, data governance, grounding contracts (tokenizer/chat-template contract for the selected checkpoint comes here).
 - **M16** — grounded language linked to Arcon's own evidence/memory.
-- **M17** — full language/cognition integration: human input → model
-  interpretation → structured proposal → Cognition Engine validation →
-  memory/tool execution → validated result → model response.
+- **M17** — full language/cognition integration: human input → model interpretation → structured proposal → Cognition Engine validation → memory/tool execution → validated result → model response.
 - **M18+** — voice/multimodal, only after text/tool workflow passes.
 
-A future training workspace (roadmap suggests `ml/arcon-slm/`) does not exist
-yet and must not be described as current structure.
+A future training workspace (`ml/arcon-slm/`) exists as the ML experimentation area; the TypeScript cognitive runtime remains authoritative. Do not migrate the TS core to Python as part of this roadmap.

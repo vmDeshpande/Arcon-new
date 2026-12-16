@@ -75,7 +75,7 @@ under `%TEMP%` (robocopy excluding `.git`/`*.db`, junctioned
 `node_modules`, `ml/` excluded except the imported `scenarios.ts` fixture),
 so the original `data/*.db` files were never opened by the full suite;
 their SHA-256 hashes are identical before and after (recorded in
-`docs/experiments/M14C_F_INTEGRATED_COGNITIVE_BETA_REPORT.md` §8). This
+`docs/COGNITIVE_RUNTIME.md` §9). This
 supersedes the M14c-A–E "full suite not rerun" notes: no tracked database
 artifacts remain (`git ls-files data/` → only `data/.gitkeep`). Verdict:
 **COMPLETE_WITH_LIMITATIONS** (M14c-E remains BLOCKED/marker-only; pending
@@ -218,6 +218,5 @@ pre-existing + 13 shadow-mode); Python worker tests pass
 (`python/.venv/Scripts/python.exe -m unittest discover -s tests`, run from
 `python/`); `npm run dev` starts with no ML dependency loaded. Pilot
 results and honest failure analysis:
-`docs/experiments/LLM0_TRAINING_REPORT.md`,
-`docs/experiments/LLM_COGNITIVE_INTEGRATION.md`. LLM-3's fixed versioned
-benchmark harness remains future work.
+`docs/MODEL_DEVELOPMENT.md` (§§3–7, pilot reports and scenario analysis).
+LLM-3's fixed versioned benchmark harness remains future work.

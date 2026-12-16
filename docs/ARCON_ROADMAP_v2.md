@@ -3,9 +3,9 @@
 ## Post-M14c-E: Cognitive Runtime, Foundation-Model Adaptation, and Arcon Language Intelligence
 
 **Roadmap version:** 2.0\
-**Date:** 14 December 2026\
+**Date:** 16 December 2026\
 **Repository:** `Arcon-new`\
-**Current milestone:** M14c-F completed-with-limitations --- `READY FOR M15-A / LLM-0 (design level)` (M14c-E remains BLOCKED)\
+**Current milestone:** M14c-F **COMPLETE_WITH_LIMITATIONS** (M14c-E remains BLOCKED); M17 Phase 1 **COMPLETE**; M17 Phase 2 **NOT STARTED**. Ready for M15-A / LLM-0 design work.\
 **Development philosophy:** Beta First, Sophistication Later
 
 ------------------------------------------------------------------------
@@ -120,20 +120,17 @@ The existing architecture includes:
 -   M14c-B TemporalEvidenceAdapter: bounded strict-after-cutoff retrieval
     over EpisodicMemory with validated timestamps, deterministic
     (timestamp, id) ordering, malformed-row counting, and honest
-    contiguous/filtered/unknown continuity (see
-    `docs/experiments/M14C_B_TEMPORAL_EVIDENCE_REPORT.md`).
+    contiguous/filtered/unknown continuity.
 -   M14c-C PendingDecisionStore/Lifecycle: bounded in-memory retention of
     eligible selected decisions (20 pending, 50-observation wait, 100-episode
     window), decision-bound evaluation through TemporalEvidenceAdapter +
     OutcomeEvaluator on later observations, publish-once `DECISION_EVALUATED`
-    terminal feedback, and deterministic inconclusive expiry (see
-    `docs/experiments/M14C_C_PENDING_DECISION_LIFECYCLE_REPORT.md`).
+    terminal feedback, and deterministic inconclusive expiry.
 -   M14c-D InternalIntentionDispatcher: eligibility-gated, bounded handlers
     over verified APIs (WorkingMemory focus marker, EvidenceRetriever
     retrieval, ReasoningEngine relationship/uncertainty investigation,
     prepared gather-evidence requests, await delegation to M14c-C);
-    `propose_subgoal` remains marker-only for M14c-E (see
-    `docs/experiments/M14C_D_INTERNAL_INTENTION_HANDLING_REPORT.md`).
+    `propose_subgoal` remains marker-only for M14c-E.
 -   M14c-E Guarded subgoal creation: **BLOCKED** --- inspection proved the
     existing contracts expose no subordinate creation path (`Goal` has no
     parent/depth fields; `createFromProposal`/`createUserGoal` cannot create
@@ -141,7 +138,7 @@ The existing architecture includes:
     runtime never seeds `bundle.goal`, so `propose_subgoal` is unreachable
     from `observe()`). Marker-only behavior is preserved and covered by
     dedicated tests; prerequisites to unblock are listed in
-    `docs/experiments/M14C_E_GUARDED_SUBGOAL_CREATION_REPORT.md` §8.
+    `docs/COGNITIVE_RUNTIME.md` §8.
 -   M14c-F Integrated cognitive Beta verification: **COMPLETE_WITH_LIMITATIONS**
     --- the complete lifecycle (observation → retrieval/reasoning →
     decision → marker/`DECISION_MADE` → pending registration/evaluation →
@@ -150,8 +147,7 @@ The existing architecture includes:
     five pre-registered scenarios), with strict temporal cutoffs, bounded
     pending/handler state, per-boundary failure isolation, and the full
     suite (629 tests) run in a disposable copy so no tracked/ignored
-    database artifact was touched (see
-    `docs/experiments/M14C_F_INTEGRATED_COGNITIVE_BETA_REPORT.md`).
+    database artifact was touched.
     `propose_subgoal` remains marker-only (M14c-E BLOCKED); pending state
     remains process-local; repository-wide TypeScript diagnostics remain
     pre-existing debt (880, zero semantic in M14c-F files).
@@ -293,7 +289,7 @@ LoRA adapters). Maintain a known-good deployment and rollback path.
 | LLM-2 | Structured tool use and planning | Reliable schema-based tool proposals and multi-step plans |
 | M16 | Grounded language and memory integration | Live context and language linked to Arcon's own evidence |
 | LLM-3 | Evaluation and controlled improvement | Versioned adaptation, regression tests and rollback |
-| M17 | Full language/cognition integration | End-to-end Arcon conversational and cognitive workflow |
+| M17 | Full language/cognition integration | Phase 1 **COMPLETE** (interface boundary, `src/llm/`, feature flag default OFF); Phase 2 **NOT STARTED** (model wiring + response generation) |
 | M18+ | Voice and multimodal development | Staged speech, vision and richer interaction |
 
 These are dependency milestones, not calendar promises. Each phase
@@ -460,7 +456,7 @@ M14c-E instead adds proof tests (`tests/GuardedSubgoalCreation.test.ts`)
 that marker-only behavior holds under valid-parent, missing/completed-parent,
 ineligible, duplicate, contradiction, and Arcon-wiring conditions, and lists
 the subordinate-contract prerequisites needed to unblock creation in
-`docs/experiments/M14C_E_GUARDED_SUBGOAL_CREATION_REPORT.md`. M14c-F proceeds
+`docs/COGNITIVE_RUNTIME.md` §8. M14c-F proceeds
 with this limitation documented.
 
 ## 9. M14c-F --- Integrated cognitive Beta verification
@@ -500,8 +496,7 @@ state; failure isolation), and the complete suite (629 tests) was verified
 in a disposable copy without touching database artifacts. Limitations:
 M14c-E remains BLOCKED (marker-only `propose_subgoal`), pending/handler
 state is process-local, and repository-wide TypeScript diagnostics remain
-pre-existing debt (880). See
-`docs/experiments/M14C_F_INTEGRATED_COGNITIVE_BETA_REPORT.md`.
+pre-existing debt (880).
 
 **M14c completion means the cognitive runtime is integrated. It does not
 mean Arcon has acquired natural language understanding.**
@@ -832,6 +827,8 @@ lexical associations from experience.
 
 ## 16. M17 — Full Arcon language/cognition integration
 
+**Status:** Phase 1 **COMPLETE** — language interface boundary (`src/llm/languageIntegration.ts`, `conversationHistory.ts`, `languageInterface.ts`), feature flag default OFF, bounded conversation history, context serializer reuse, no model connected to live conversation (49 tests passed). Phase 2 **NOT STARTED** — conversational model wiring, response generation, and LLM-2 tool execution engine.
+
 This milestone connects the adapted foundation model, live memory,
 Cognition Engine and specialized engines into a complete conversational
 workflow.
@@ -1127,25 +1124,9 @@ turn provisional limits into permanent requirements without measurement.
 
 ## 24. Current next milestone
 
-**M14c-F --- Integrated cognitive Beta verification: COMPLETE_WITH_LIMITATIONS**
+**M14c-F --- Integrated cognitive Beta verification: COMPLETE_WITH_LIMITATIONS** (M14c-E remains BLOCKED; `propose_subgoal` marker-only). M17 Phase 1 is **COMPLETE**; M17 Phase 2 is **NOT STARTED**.
 
-M14c-F verified the complete M14c-A→D lifecycle end to end through the real
-`Arcon.observe()` (see `docs/experiments/M14C_F_INTEGRATED_COGNITIVE_BETA_REPORT.md`):
-strict-after temporal evidence, decision-bound pending evaluation with
-terminal/expiry feedback, eligibility-gated intention dispatch, bounded
-state, and per-boundary failure isolation, with the full 629-test suite
-passing in a disposable copy. M14c-E remains complete-blocked as recorded
-below; `propose_subgoal` remains marker-only — it is not generated by the
-wired runtime (no `bundle.goal` seeding) and no subordinate creation
-contract exists in `GoalSystem`. Creation becomes possible only after a
-future milestone adds an authoritative subordinate contract (parent/depth
-representation, decision-bound creation API with
-validation/deduplication/capacity, runtime goal seeding, and subgoal
-evaluation semantics).
-
-**Current next milestone: M15-A --- Language architecture and data
-contracts** (definitions only; no neural training), with LLM-0 base-model
-research prepared in parallel at the design level.
+**Current next milestone: M15-A --- Language architecture and data contracts** (definitions only; no neural training), with **LLM-0 base-model research/selection** prepared in parallel at the design level.
 
 The LLM-0 base-model research can be prepared in parallel at the
 design/experiment-infrastructure level after the relevant interfaces

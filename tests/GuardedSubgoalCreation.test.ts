@@ -42,7 +42,7 @@ import type { SemanticKnowledge } from "../src/memory/SemanticMemory.js";
 // contracts expose no subordinate creation path. Creation would require
 // fabricating a CuriosityProposal or inventing hierarchy rules outside
 // GoalSystem; both are prohibited. See
-// docs/experiments/M14C_E_GUARDED_SUBGOAL_CREATION_REPORT.md.
+// docs/COGNITIVE_RUNTIME.md §8.
 
 function removeDir(dir: string): void {
   for (let attempt = 0; attempt < 10; attempt++) {

@@ -101,6 +101,10 @@ modified by the test suite.
   motivation (MotivationSystem, CuriositySystem), goals (GoalSystem, GoalEvaluator),
   reasoning (M14a: EvidenceRetriever, ReasoningEngine), decision (M14b:
   DecisionSystem, OutcomeEvaluator), runtime (M14c-A: CognitiveRuntimeAdapter)
+- `src/llm/` — language integration boundary (M17 Phase 1): feature flag,
+  bounded conversation history, typed conversational interface; reuses the
+  verified shadow-mode serializer/validator/transport. Disabled by default;
+  no model is connected to live conversation.
 - `src/memory/` — PatternStore (SQLite), WorkingMemory (active cognitive
   workspace), EpisodicMemory (persistent experience history),
   SemanticMemory (evidence-backed candidate knowledge). GoalSystem persists
@@ -112,17 +116,37 @@ modified by the test suite.
 - `python/` — optional Python NDJSON worker (NumPy feature extraction)
 - `data/` — runtime SQLite database (not version controlled)
 - `docs/` — permanent documentation
+- `ml/arcon-slm/` — ML experimentation workspace (datasets, adapters,
+  checkpoints, training/inference scripts). Git-ignored outputs; not part of
+  routine TypeScript development.
 - `research/` — historical CORE PRINCIPLE RULE.txt (superseded by
   `docs/ARCON_CORE_PRINCIPLE_v2.md`) and research diagrams
 
-## Model development (planned, not implemented)
+## Model development (ML workspace)
 
-There is no model-training code, checkpoint, adapter, or `ml/` workspace in
-this repository yet, and `npm install` does not fetch any model. The
-selected foundation-model candidate is `Qwen/Qwen3-1.7B-Base` (Base
-checkpoint), subject to LLM-0 validation on the target hardware (RTX 3050
-Laptop 6 GB VRAM, 16 GB RAM, Intel i5 13th gen, Windows 11). Follow
-`docs/MODEL_DEVELOPMENT.md` and `docs/ARCON_ROADMAP_v2.md` §§11–14; do not
-download checkpoints, create datasets, or start training as part of routine
-TypeScript development. The optional Python worker under `python/` is the
-existing perception worker only and is unrelated to future model training.
+The ML experimentation workspace lives at `ml/arcon-slm/` and is separate
+from the TypeScript cognitive runtime. `npm install` does not fetch any
+model and the TypeScript runtime works without this workspace's ML
+dependencies.
+
+Executed pilot family (LLM-0+): three QLoRA adapters trained against the
+pinned base `Qwen/Qwen3-1.7B-Base` @
+`ea980cb0a6c2ae4b936e82123acc929f1cec04c1`:
+
+- `outputs/arcon-identity-pilot/` (v0.2) — recommended experimental
+  reference adapter; not promoted.
+- `outputs/arcon-identity-pilot-v0.3/` (v0.3) — verdict REJECTED_REGRESSION.
+- `outputs/arcon-identity-pilot-v0.4/selected/` (v0.4) — verdict
+  NO_MEANINGFUL_IMPROVEMENT; not promoted.
+
+Datasets under `datasets/v0.2/`, `datasets/v0.3/`, `datasets/v0.4/`,
+`datasets/v0.4.1/`. v0.4.1 (98/20/31 converted) was used for the v0.4
+experiment. None of the adapters is production-ready; none demonstrated
+reliable grounded structured proposals (grounded 0/31 across all four on
+the v0.4.1 test split).
+
+Follow `docs/MODEL_DEVELOPMENT.md` and `docs/ARCON_ROADMAP_v2.md` §§11–14;
+do not download checkpoints, create datasets, or start training as part of
+routine TypeScript development. LLM-1/LLM-2/LLM-3 acceptance criteria are
+not met. The optional Python worker under `python/` is the existing
+perception worker only and is unrelated to future model training.

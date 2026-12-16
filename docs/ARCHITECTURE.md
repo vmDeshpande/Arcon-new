@@ -23,10 +23,13 @@ necessarily pretrained-weight independent. Three layers:
 - **Language Model (planned):** conversation, identity/personality
   presentation, instruction interpretation, structured plan/tool proposals,
   explanations from cognitive results. It may propose; it does not override
-  the Cognition Engine and is not the sole authority.
-- **Cognition Engine (implemented M14a/M14b, integrated M14c-A):** evidence
-  validation, reasoning control, uncertainty, goals, decisions, outcome
-  evaluation, learning governance.
+  the Cognition Engine and is not the sole authority. M17 Phase 1 (interface
+  boundary) is complete; Phase 2 (model wiring/response generation) is not
+  started.
+- **Cognition Engine (implemented through M14c-F):** evidence validation,
+  reasoning control, uncertainty, goals, decisions, outcome evaluation,
+  learning governance. M14c-A–F integrated end to end through
+  `Arcon.observe()`; M14c-E subgoal creation is BLOCKED (marker-only).
 - **Specialized systems (implemented):** Working/Episodic/Semantic memory,
   Attention, Concept Formation, Association, Prediction, Learning,
   Motivation, Curiosity, Goal System, retrieval/reasoning/decision/outcome.
@@ -41,10 +44,7 @@ previous from-scratch-only / no-pretrained-weights rule is superseded;
 historical milestone sections below that say "no LLM" describe those
 milestones as delivered and remain accurate for the current runtime.
 
-Current implementation status: M1–M13, M14a, M14b, M14c-A complete; M14c-B
-is next. The M14a/M14b "not wired into `Arcon.observe()`" statements below
-were true at their delivery; M14c-A (final section) is the first runtime
-integration via `CognitiveRuntimeAdapter`.
+Current implementation status: M1–M13, M14a–M14c-F complete (M14c-E subgoal creation BLOCKED/marker-only); M17 Phase 1 language interface boundary complete; M17 Phase 2 not started.
 
 ## Implemented system
 

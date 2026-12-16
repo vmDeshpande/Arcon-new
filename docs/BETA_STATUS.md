@@ -1,17 +1,10 @@
 # Beta Status
 
-## Current status (post-M14c-A, roadmap v2)
+## Current status (post-M14c-F, roadmap v2)
 
-**M1–M13, M14a, M14b, and M14c-A complete. Next milestone: M14c-B** (temporal
-evidence adapter). Authoritative direction:
-`docs/ARCON_CORE_PRINCIPLE_v2.md` + `docs/ARCON_ROADMAP_v2.md` — pretrained
-foundation model (`Qwen/Qwen3-1.7B-Base`, Base checkpoint) + Arcon-specific
-fine-tuning + independent cognitive architecture. The language model is
-**planned only** (LLM-0 validation pending): not downloaded, fine-tuned, or
-integrated, and no identity/capabilities are claimed for it. See
-`docs/MODEL_DEVELOPMENT.md`. Historical milestone sections below retain their
-as-delivered wording (e.g. M14b "no LLM/SLM or pretrained anything" describes
-M14b itself); the v2 direction does not retroactively change them.
+**M1–M13, M14a, M14b, and M14c-A–D complete. M14c-E BLOCKED. M14c-F COMPLETE_WITH_LIMITATIONS.** Next milestone: M15-A (language architecture and data contracts, definitions only; no neural training). M17 Phase 1 COMPLETE; M17 Phase 2 NOT STARTED — no language model is integrated into live conversations.
+
+Authoritative direction: `docs/ARCON_CORE_PRINCIPLE_v2.md` + `docs/ARCON_ROADMAP_v2.md` — pretrained foundation model (`Qwen/Qwen3-1.7B-Base`, Base checkpoint) + Arcon-specific fine-tuning + independent cognitive architecture. The language model is **planned only** (LLM-0 validation pending): not downloaded, fine-tuned, or integrated into live conversation, and no identity/capabilities are claimed for it. See `docs/MODEL_DEVELOPMENT.md` and `docs/LANGUAGE_INTEGRATION.md`. Historical milestone sections below retain their as-delivered wording (e.g. M14b "no LLM/SLM or pretrained anything" describes M14b itself); the v2 direction does not retroactively change them.
 
 ## Status
 

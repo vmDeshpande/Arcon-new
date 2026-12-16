@@ -11,24 +11,35 @@ runtime remains authoritative; everything here is shadow-mode only and
 | `scripts/arcon_format.py` | Single train/inference serialization (ChatML-style, prompt-masked labels, no-truncation guard) |
 | `scripts/test_arcon_format.py` | Serialization/tokenization tests (no GPU) |
 | `scripts/prepare_dataset.py` | Builds dataset v0.2.0 (74 reviewed synthetic examples) |
+| `scripts/prepare_dataset_v04.py` | Parameterized converter for v0.4/v0.4.1 curated datasets |
 | `scripts/validate_dataset.py` | Dataset + manifest + proposal-grounding validation |
 | `scripts/train.py` | QLoRA pilot training (smoke-test-proven config, prompt masking) |
 | `scripts/evaluate.py` | Base-vs-adapted held-out evaluation (identical greedy config) |
 | `scripts/baseline_inference.py`, `scripts/smoke_test.py` | Earlier baseline/smoke scripts (preserved) |
-| `datasets/` | `train/validation/test` JSONL + `manifest.json` + README |
+| `scripts/diagnose_generation.py`, `scripts/evaluate_models.py`, `scripts/finalize_report.py` | Experiment orchestration/diagnosis scripts |
+| `datasets/v0.2/` | Curated + converted v0.2.0 (train 43 / validation 17 / test 14) |
+| `datasets/v0.3/` | Curated + converted v0.3 (train 49 / validation 15 / test 10) |
+| `datasets/v0.4/` | Curated + converted v0.4 (earlier candidate; preserved, must not replace v0.4.1) |
+| `datasets/v0.4.1/` | Curated + converted v0.4.1 (train 98 / validation 20 / test 31) — used for the v0.4 experiment |
+| `datasets/v0.4.1/curated/OWNER_REVIEW_DECISIONS.md` | Owner-review revision record for v0.4.1 |
 | `inference/model_worker.py` | Persistent NDJSON model worker (protocol v1, stdout = protocol only) |
 | `experiments/scenarios.ts` | Shared fixtures for the five fixed scenarios |
 | `experiments/scenario_probe.ts` | Deterministic-only probe used to pre-register expectations |
 | `experiments/run_shadow_scenarios.ts` | Base + adapted shadow-mode scenario runner |
-| `outputs/` | **Git-ignored.** Adapters, eval JSON/log, scenario results. Never commit. |
+| `outputs/` | **Git-ignored.** Adapters, eval JSON/log, scenario results. Never commit. Contains `arcon-identity-pilot/` (v0.2), `arcon-identity-pilot-v0.3/`, `arcon-identity-pilot-v0.4/` (incl. `selected/` checkpoint-75), `smoke_adapter/`. |
 | `.venv/` | **Git-ignored.** Local Python env (torch/transformers/peft). |
+| `ops/` | PowerShell experiment lifecycle scripts (`start_experiment`, `run_experiment`, `stop_experiment`, `start_training`, `resume_training`, `resume_experiment`, `experiment_status`). |
+| `runs/` | Experiment run directories (v0.3, v0.4, recovery tests). Preserved for reproducibility. |
 
 ## Model pin
 
 - Base: `Qwen/Qwen3-1.7B-Base` @ `ea980cb0a6c2ae4b936e82123acc929f1cec04c1`
   (HF cache snapshot; override with `ARCON_BASE_PATH`).
-- Pilot adapter: `outputs/arcon-identity-pilot/` (override with
-  `ARCON_ADAPTER_PATH`; empty/`none` = base only). Do not merge into base.
+- Pilot adapters:
+  - `outputs/arcon-identity-pilot/` (v0.2) — recommended experimental reference adapter; not promoted.
+  - `outputs/arcon-identity-pilot-v0.3/` (v0.3) — verdict REJECTED_REGRESSION.
+  - `outputs/arcon-identity-pilot-v0.4/selected/` (v0.4) — verdict NO_MEANINGFUL_IMPROVEMENT; not promoted.
+  Do not merge adapters into base.
 
 ## Commands (Windows, from repo root)
 
@@ -44,6 +55,14 @@ npx tsx ml/arcon-slm/experiments/run_shadow_scenarios.ts
 
 TypeScript side: `src/llm/adapter.ts` (serializer + validator +
 `ShadowModeSession`, disabled by default) and `src/llm/transport.ts`
-(`NdjsonModelTransport`). See `docs/experiments/LLM0_TRAINING_REPORT.md`
-and `docs/experiments/LLM_COGNITIVE_INTEGRATION.md` for measured results —
-the pilot adapter is experimental and must not be promoted as-is.
+(`NdjsonModelTransport`). See `docs/MODEL_DEVELOPMENT.md` and
+`docs/LANGUAGE_INTEGRATION.md` for measured results — the pilot adapters are
+experimental and must not be promoted as-is.
+
+## Dataset version distinction
+
+v0.4.0 (under `datasets/v0.4/`) is an earlier candidate and must not
+silently replace or overwrite v0.4.1 (`datasets/v0.4.1/`), which is the
+dataset used for the v0.4 experiment. Each version retains its own curated
+examples, converted training/validation/test files, manifests, SHA-256
+records, validators, and ownership/exclusion decisions.

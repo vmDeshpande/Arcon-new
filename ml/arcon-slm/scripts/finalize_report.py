@@ -2,7 +2,7 @@
 
 Reads only measured artifacts in the run directory (diagnostics, training
 meta, evaluations, scenarios, regressions summary, git snapshot) and writes
-docs/experiments/LLM1_PILOT_V03_REPORT.md plus results/finalize_summary.json
+docs/MODEL_DEVELOPMENT.md (§7, v0.3 pilot) plus results/finalize_summary.json
 with separate execution and model-quality verdicts. Never promotes a model
 and never claims any milestone complete.
 """

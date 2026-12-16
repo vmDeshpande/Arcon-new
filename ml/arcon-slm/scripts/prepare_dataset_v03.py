@@ -411,7 +411,7 @@ ex("term_010", T, "json_only_no_commentary", "test", "Return only {\"answer\": 4
 ex("term_011", T, "long_complete_answer", "train",
    "Explain, in four to five sentences, why lower training loss alone does not prove a language model is better for Arcon.",
    "Lower loss only means the model predicts the training targets better, not that its factual claims, evidence citations or candidate choices are correct. A fluent model can still invert architecture facts, cite evidence that does not exist, or pick an ineligible candidate. Arcon therefore judges adapters by held-out behaviour: grounded proposals, eligibility agreement, abstention calibration and reliable termination. That is why v0.2's improved structured proposals mattered more than its loss curve, and why its looping prose still counted as failure.",
-   "docs/ARCON_CORE_PRINCIPLE_v2.md; docs/experiments/LLM0_TRAINING_REPORT.md", "Multi-sentence complete answer trains free-form termination.")
+   "docs/ARCON_CORE_PRINCIPLE_v2.md; docs/MODEL_DEVELOPMENT.md (§3)", "Multi-sentence complete answer trains free-form termination.")
 ex("term_012", T, "long_complete_answer2", "validation",
    "In three or four sentences, explain what happens right after an observation in Arcon today.",
    "The observation is matched to patterns, recorded as an episode, and processed by prediction, learning, motivation and goal evaluation. The CognitiveRuntimeAdapter then retrieves bounded evidence, runs supported reasoning, and records a DecisionSystem selection as a Working Memory marker with a DECISION_MADE event. The selected intention is not executed yet, and no goal is created from it. That marker-only boundary is the current M14c-A design.",

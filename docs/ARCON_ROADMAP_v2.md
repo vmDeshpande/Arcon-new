@@ -1,11 +1,11 @@
 # Arcon Development Roadmap
 
-## Post-M14c-B: Cognitive Runtime, Foundation-Model Adaptation, and Arcon Language Intelligence
+## Post-M14c-E: Cognitive Runtime, Foundation-Model Adaptation, and Arcon Language Intelligence
 
 **Roadmap version:** 2.0\
 **Date:** 14 December 2026\
 **Repository:** `Arcon-new`\
-**Current milestone:** M14c-B completed --- `READY FOR M14c-C`\
+**Current milestone:** M14c-F completed-with-limitations --- `READY FOR M15-A / LLM-0 (design level)` (M14c-E remains BLOCKED)\
 **Development philosophy:** Beta First, Sophistication Later
 
 ------------------------------------------------------------------------
@@ -102,7 +102,7 @@ this version of the core principle.
 
 ## 2. Where we are now
 
-### Completed foundation: M1--M14c-B
+### Completed foundation: M1--M14c-E
 
 The existing architecture includes:
 
@@ -122,6 +122,39 @@ The existing architecture includes:
     (timestamp, id) ordering, malformed-row counting, and honest
     contiguous/filtered/unknown continuity (see
     `docs/experiments/M14C_B_TEMPORAL_EVIDENCE_REPORT.md`).
+-   M14c-C PendingDecisionStore/Lifecycle: bounded in-memory retention of
+    eligible selected decisions (20 pending, 50-observation wait, 100-episode
+    window), decision-bound evaluation through TemporalEvidenceAdapter +
+    OutcomeEvaluator on later observations, publish-once `DECISION_EVALUATED`
+    terminal feedback, and deterministic inconclusive expiry (see
+    `docs/experiments/M14C_C_PENDING_DECISION_LIFECYCLE_REPORT.md`).
+-   M14c-D InternalIntentionDispatcher: eligibility-gated, bounded handlers
+    over verified APIs (WorkingMemory focus marker, EvidenceRetriever
+    retrieval, ReasoningEngine relationship/uncertainty investigation,
+    prepared gather-evidence requests, await delegation to M14c-C);
+    `propose_subgoal` remains marker-only for M14c-E (see
+    `docs/experiments/M14C_D_INTERNAL_INTENTION_HANDLING_REPORT.md`).
+-   M14c-E Guarded subgoal creation: **BLOCKED** --- inspection proved the
+    existing contracts expose no subordinate creation path (`Goal` has no
+    parent/depth fields; `createFromProposal`/`createUserGoal` cannot create
+    a decision-bound subgoal without fabricating provenance; the wired
+    runtime never seeds `bundle.goal`, so `propose_subgoal` is unreachable
+    from `observe()`). Marker-only behavior is preserved and covered by
+    dedicated tests; prerequisites to unblock are listed in
+    `docs/experiments/M14C_E_GUARDED_SUBGOAL_CREATION_REPORT.md` §8.
+-   M14c-F Integrated cognitive Beta verification: **COMPLETE_WITH_LIMITATIONS**
+    --- the complete lifecycle (observation → retrieval/reasoning →
+    decision → marker/`DECISION_MADE` → pending registration/evaluation →
+    intention handling → terminal feedback) is verified end to end through
+    the real `Arcon.observe()` on temporary databases (scenarios A–J plus the
+    five pre-registered scenarios), with strict temporal cutoffs, bounded
+    pending/handler state, per-boundary failure isolation, and the full
+    suite (629 tests) run in a disposable copy so no tracked/ignored
+    database artifact was touched (see
+    `docs/experiments/M14C_F_INTEGRATED_COGNITIVE_BETA_REPORT.md`).
+    `propose_subgoal` remains marker-only (M14c-E BLOCKED); pending state
+    remains process-local; repository-wide TypeScript diagnostics remain
+    pre-existing debt (880, zero semantic in M14c-F files).
 
 M14c-A currently: - Reuses the already-recorded episode. - Retrieves
 bounded evidence. - Runs bundle-supported reasoning operations. -
@@ -130,16 +163,42 @@ Generates and selects internal decision candidates. - Writes marker-only
 failures from the normal observation return path. - Does not execute
 intentions, create goals, or evaluate pending outcomes.
 
-**Current next implementation step: M14c-C.**
+**Current next implementation step: M15-A (language contracts), with LLM-0
+base-model research in parallel at the design level.**
 
-The M14c-B run records 40 new TemporalEvidenceAdapter tests plus 184
-related regression tests passing (EpisodicMemory, DecisionSystem,
-OutcomeEvaluator, EvidenceRetriever, ReasoningEngine,
-CognitiveRuntimeAdapter/Integration, FailureIsolation; temp/in-memory
-databases only). The full suite was not rerun because it modifies tracked
-test database artifacts. Repository-wide TypeScript diagnostics remain
-existing technical debt (778 with `npx tsc --noEmit --skipLibCheck`);
-M14c-B reported zero semantic errors in its own files.
+The M14c-D run records 28 new InternalIntentionHandlers tests plus 290
+related regression tests passing (EpisodicMemory, TemporalEvidenceAdapter,
+PendingDecisionLifecycle, DecisionSystem, OutcomeEvaluator,
+EvidenceRetriever, ReasoningEngine, CognitiveRuntimeAdapter/Integration,
+FailureIsolation, Attention, WorkingMemory; temp/in-memory databases only).
+The full suite was not rerun because it modifies tracked test database
+artifacts. Repository-wide TypeScript diagnostics remain existing technical
+debt (841 with `npx tsc --noEmit --skipLibCheck`, vs the 816 M14c-C
+baseline; the delta is configuration-class lines in new files); M14c-D
+reported zero semantic errors in its own files.
+
+The M14c-E run records 9 new GuardedSubgoalCreation tests proving the
+blocked/marker-only verdict, plus 373 related regression tests passing
+(InternalIntentionHandlers, DecisionSystem, OutcomeEvaluator,
+EvidenceRetriever, ReasoningEngine, TemporalEvidenceAdapter,
+PendingDecisionLifecycle, EpisodicMemory, GoalSystem, CuriositySystem,
+CognitiveRuntimeAdapter/Integration, FailureIsolation, Attention,
+WorkingMemory, MotivationGoalsIntegration; temp/in-memory databases only).
+Repository-wide TypeScript diagnostics are now 857 with
+`npx tsc --noEmit --skipLibCheck` (vs the 841 M14c-D baseline; +16 TS1295
+configuration-class lines in the new test file, zero semantic errors in
+M14c-E changed files). The full suite was not rerun because it modifies
+tracked test database artifacts.
+
+The M14c-F run adds 19 integrated verification tests
+(`tests/IntegratedCognitiveBeta.test.ts`, scenarios A--J through the real
+`Arcon.observe()` plus labeled isolated lifecycle/dispatcher checks) and
+records 407 targeted regression tests passing in the original tree and the
+**complete suite passing (629 tests, 38 files)** in a disposable copy of the
+working tree, with original database hashes unchanged. Repository-wide
+TypeScript diagnostics are now 880 with `npx tsc --noEmit --skipLibCheck`
+(vs the 857 M14c-E baseline; +23 TS1295 configuration-class lines in the new
+test file, zero semantic errors in M14c-F files). No production code changed.
 
 Before each new milestone, inspect the actual repository state. Do not
 assume the remote repository contains the uncommitted local work.
@@ -386,6 +445,24 @@ existing GoalSystem APIs. - Make goal creation explicit and auditable.
 If the existing APIs cannot support this without bypassing important
 invariants, retain marker-only behavior and document the limitation.
 
+**M14c-E outcome: BLOCKED (marker-only preserved).** Inspection of the
+actual contracts showed no subordinate creation path: `Goal` and the
+`goals` table have no parent/depth fields; `GoalSystem.createFromProposal`
+requires a fully-formed `CuriosityProposal` (motivation signals/snapshot
+that a `propose_subgoal` candidate does not carry) and would create an
+immediately-active top-level curiosity goal discarding any parent link;
+`createUserGoal` misattributes provenance to the user with empty evidence;
+`CuriositySystem` exposes no decision-bound proposal factory; and the
+wired runtime never seeds `bundle.goal`, so `propose_subgoal` is not even
+generated from `Arcon.observe()`. Creating goals would therefore require
+fabricating a proposal or inventing hierarchy rules outside `GoalSystem`.
+M14c-E instead adds proof tests (`tests/GuardedSubgoalCreation.test.ts`)
+that marker-only behavior holds under valid-parent, missing/completed-parent,
+ineligible, duplicate, contradiction, and Arcon-wiring conditions, and lists
+the subordinate-contract prerequisites needed to unblock creation in
+`docs/experiments/M14C_E_GUARDED_SUBGOAL_CREATION_REPORT.md`. M14c-F proceeds
+with this limitation documented.
+
 ## 9. M14c-F --- Integrated cognitive Beta verification
 
 **Goal:** Verify the complete M14c lifecycle.
@@ -414,6 +491,17 @@ invariants, retain marker-only behavior and document the limitation.
 -   Full-suite verification is performed using a safe strategy that does
     not overwrite tracked database artifacts.
 -   TypeScript diagnostics are reported honestly.
+
+**M14c-F outcome: COMPLETE_WITH_LIMITATIONS.** The complete lifecycle is
+verified end to end (19 new integrated tests through the real
+`Arcon.observe()`, scenarios A--J; M14a/M14b/M14c-A behavior intact; strict
+temporal cutoffs; pending expiry boundary; terminal feedback; bounded
+state; failure isolation), and the complete suite (629 tests) was verified
+in a disposable copy without touching database artifacts. Limitations:
+M14c-E remains BLOCKED (marker-only `propose_subgoal`), pending/handler
+state is process-local, and repository-wide TypeScript diagnostics remain
+pre-existing debt (880). See
+`docs/experiments/M14C_F_INTEGRATED_COGNITIVE_BETA_REPORT.md`.
 
 **M14c completion means the cognitive runtime is integrated. It does not
 mean Arcon has acquired natural language understanding.**
@@ -1039,14 +1127,25 @@ turn provisional limits into permanent requirements without measurement.
 
 ## 24. Current next milestone
 
-**M14c-C --- Pending decision lifecycle**
+**M14c-F --- Integrated cognitive Beta verification: COMPLETE_WITH_LIMITATIONS**
 
-M14c-B is complete: `TemporalEvidenceAdapter` supplies bounded,
-strictly-after-cutoff, deterministically ordered episodes with honest
-contiguous/filtered/unknown continuity (see
-`docs/experiments/M14C_B_TEMPORAL_EVIDENCE_REPORT.md`). M14c-C should retain
-selected decisions within bounded in-memory state and feed genuinely later
-temporal evidence into `OutcomeEvaluator` using that contract.
+M14c-F verified the complete M14c-A→D lifecycle end to end through the real
+`Arcon.observe()` (see `docs/experiments/M14C_F_INTEGRATED_COGNITIVE_BETA_REPORT.md`):
+strict-after temporal evidence, decision-bound pending evaluation with
+terminal/expiry feedback, eligibility-gated intention dispatch, bounded
+state, and per-boundary failure isolation, with the full 629-test suite
+passing in a disposable copy. M14c-E remains complete-blocked as recorded
+below; `propose_subgoal` remains marker-only — it is not generated by the
+wired runtime (no `bundle.goal` seeding) and no subordinate creation
+contract exists in `GoalSystem`. Creation becomes possible only after a
+future milestone adds an authoritative subordinate contract (parent/depth
+representation, decision-bound creation API with
+validation/deduplication/capacity, runtime goal seeding, and subgoal
+evaluation semantics).
+
+**Current next milestone: M15-A --- Language architecture and data
+contracts** (definitions only; no neural training), with LLM-0 base-model
+research prepared in parallel at the design level.
 
 The LLM-0 base-model research can be prepared in parallel at the
 design/experiment-infrastructure level after the relevant interfaces

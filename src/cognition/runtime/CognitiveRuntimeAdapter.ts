@@ -92,6 +92,9 @@ export class CognitiveRuntimeAdapter {
       markerEntryId: null,
       eventPublished: false,
       evidenceRefs: [],
+      pendingOutcomes: [],
+      pendingRegistration: null,
+      intentionOutcome: null,
       limitations: [],
     };
 
@@ -142,6 +145,35 @@ export class CognitiveRuntimeAdapter {
       this.lastNow = this.lastNow === null ? observation.timestamp : Math.max(this.lastNow, observation.timestamp);
       base.now = this.lastNow;
 
+      // 0. M14c-C pending-decision processing (isolated, additive). The
+      // current episode is already persisted by the normal pipeline, so
+      // pre-existing pending decisions are evaluated against genuinely
+      // later evidence before this observation's own decision is generated
+      // and registered. A failure here is reported in limitations and never
+      // prevents retrieval/reasoning/decision for the current observation.
+      const earlyLimitations: string[] = [];
+      if (this.deps.pendingDecisionLifecycle) {
+        try {
+          base.pendingOutcomes = this.deps.pendingDecisionLifecycle.processPendingDecisions({
+            now: this.lastNow,
+          });
+          for (const outcome of base.pendingOutcomes) {
+            if (outcome.status === "failed") {
+              earlyLimitations.push(
+                `Pending decision ${outcome.decisionId} processing failed: ${outcome.error ?? "unknown error"}`,
+              );
+            }
+          }
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error);
+          console.error(
+            `CognitiveRuntimeAdapter pending-decision processing failed for episode ${episode.id}:`,
+            error,
+          );
+          earlyLimitations.push(`Pending decision processing failed: ${message}`);
+        }
+      }
+
       // 1. Bounded evidence retrieval seeded by the already-persisted
       // episode (no second episode is recorded here).
       let bundle: EvidenceBundle;
@@ -165,7 +197,7 @@ export class CognitiveRuntimeAdapter {
         };
       }
       base.bundleRetrievalId = bundle.retrievalId;
-      const limitations: string[] = [...bundle.limitations];
+      const limitations: string[] = [...bundle.limitations, ...earlyLimitations];
 
       // 2. Reasoning: run only operations the retrieved bundle supports.
       // Each operation is isolated; a failing operation is reported in
@@ -288,6 +320,73 @@ export class CognitiveRuntimeAdapter {
         );
         limitations.push(`DECISION_MADE publication failed (marker ${markerEntryId} retained): ${message}`);
         base.eventPublished = false;
+      }
+
+      // 6. M14c-C pending registration (isolated, additive). Runs only after
+      // the existing marker/event path above, so a decision selected from
+      // the current observation is registered strictly after pre-existing
+      // pending decisions were processed for this observation and can never
+      // be evaluated against its own source episode. A rejection (for
+      // example the await_evidence fallback or capacity limit) or an
+      // unexpected failure is reported in limitations and never changes the
+      // normal decision result.
+      if (this.deps.pendingDecisionLifecycle) {
+        try {
+          base.pendingRegistration = this.deps.pendingDecisionLifecycle.registerDecision({
+            decision,
+            reasoningResults,
+            originalBundle: bundle,
+            registeredAt: this.lastNow,
+          });
+          if (base.pendingRegistration.status === "rejected") {
+            limitations.push(
+              `Pending decision registration rejected (${base.pendingRegistration.reason ?? "unknown"}): ${base.pendingRegistration.message}`,
+            );
+          }
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error);
+          console.error(
+            `CognitiveRuntimeAdapter pending decision registration failed for episode ${episode.id}:`,
+            error,
+          );
+          limitations.push(`Pending decision registration failed: ${message}`);
+        }
+      }
+
+      // 7. M14c-D internal intention handling (isolated, additive). Runs
+      // exactly once for this observation, after the marker/event path and
+      // pending registration, so handlers always operate on an eligible
+      // selected decision whose pending state already exists. The
+      // dispatcher enforces eligibility itself and never throws for handler
+      // failures; this stage additionally isolates dispatcher defects. No
+      // handler can re-enter observation processing: handlers only call
+      // bounded internal APIs (WorkingMemory/EvidenceRetriever/ReasoningEngine).
+      if (this.deps.intentionDispatcher) {
+        try {
+          const evaluated =
+            decision.candidates.find((c) => c.candidate?.id === decision.selectedCandidate.id) ?? null;
+          base.intentionOutcome = this.deps.intentionDispatcher.dispatch({
+            decision,
+            evaluated,
+            bundle,
+            reasoningResults,
+            episode,
+            now: this.lastNow,
+            pendingRegistration: base.pendingRegistration,
+          });
+          if (base.intentionOutcome.status === "failed" || base.intentionOutcome.status === "invalid_input") {
+            limitations.push(
+              `Intention handler ${base.intentionOutcome.intention ?? "unknown"} ${base.intentionOutcome.status}: ${base.intentionOutcome.summary}`,
+            );
+          }
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error);
+          console.error(
+            `CognitiveRuntimeAdapter intention handling failed for episode ${episode.id}:`,
+            error,
+          );
+          limitations.push(`Intention handling failed: ${message}`);
+        }
       }
 
       return {

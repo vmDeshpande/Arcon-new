@@ -33,6 +33,10 @@
 | `tests/CognitiveRuntimeAdapter.test.ts` | M14c-A CognitiveRuntimeAdapter: retrieval seeding by persisted episode, reasoning orchestration + provenance into DecisionSystem, one `cognitive_result` marker + one `DECISION_MADE` event, no-decision/duplicate handling, monotonic observation-time clock, per-substage failure isolation (retrieval/reasoning/decision/marker/event), marker-only behavior for all seven candidate types |
 | `tests/CognitiveRuntimeIntegration.test.ts` | M14c-A Arcon integration (temp database): existing pipeline completes, exactly one episode per observation (no second recording), marker/event ordering after the existing pipeline, DECISION_MADE non-recursion, adapter/retrieval failure isolation from `observe()`, long-lived component identity |
 | `tests/TemporalEvidenceAdapter.test.ts` | M14c-B TemporalEvidenceAdapter: strict-after-cutoff eligibility (SQL + boundary), timestamp/domain validation without coercion, deterministic (timestamp,id) ordering and duplicates, malformed-row counting via the bounded storage probe, contiguous/filtered/unknown semantics, limit bounds, storage errors, OutcomeEvaluator integration (temp database) |
+| `tests/PendingDecisionLifecycle.test.ts` | M14c-C PendingDecisionStore/Lifecycle: snapshot integrity and eligibility/capacity/config bounds, duplicate/conflict/tombstone handling, strictly-later decision-bound evaluation via TemporalEvidenceAdapter + OutcomeEvaluator, terminal/expiry semantics (50th-observation rule), publish-once DECISION_EVALUATED, failure isolation, runtime wiring order, Arcon integration (temp database) |
+| `tests/InternalIntentionHandlers.test.ts` | M14c-D InternalIntentionDispatcher: eligibility gate and dispatch mapping for all seven intentions (propose_subgoal marker-only, unknown unsupported), focus marker via WorkingMemory with target validation, bounded retrieve_memory with provenance, relationship/uncertainty investigation via ReasoningEngine, gather_evidence request preparation, await_evidence delegation to M14c-C registration, duplicate/failure isolation, runtime wiring order, Arcon no-recursion integration (temp database) |
+| `tests/GuardedSubgoalCreation.test.ts` | M14c-E blocked verdict: eligible propose_subgoal with a real active parent in a temp GoalSystem creates no goal (marker-only, no WM/curiosity state), nonexistent/completed parents harmless, ineligible gate, duplicate dispatch, other intentions unaffected, DecisionSystem strong goal-related generation vs no-goal reachability gap, contradiction eligibility block, Arcon temp-database no-creation proof |
+| `tests/IntegratedCognitiveBeta.test.ts` | M14c-F integrated verification: five pre-registered scenarios via real Arcon.observe() (final markers, one episode/marker/event per observation, goalId always null); scenarios A-J (eligible focus pending+dispatch exactly once, await fallback ineligible/unregistered, terminal DECISION_EVALUATED success with removal+tombstone, strict at/before-cutoff exclusion on the real pipeline, S4 contradiction preserved + filtered/unknown retention, expiry evaluates final permitted observation first, duplicate adapter/lifecycle/dispatcher delivery, handler/temporal/publication failure isolation, documented non-isolated episode-record boundary, propose_subgoal marker-only with no goalId seeding); bounded state (pending capacity 20, tombstone/handler FIFO, 40 repeated observations); operational smoke timing |
 
 | `tests/BetaPersistence.test.ts` | Beta 2: multiple restart cycles, persisted transitions |
 | `tests/BetaAudio.test.ts` | Beta 3: deterministic audio into cognitive observations |
@@ -58,6 +62,27 @@ No test requires the Python worker except `Parity.test.ts`, which spawns
 exists.
 
 ## Verified result
+
+M14c-F run (Windows): **19 new IntegratedCognitiveBeta tests passing** plus
+**407 targeted regression tests passing** (17 files: EpisodicMemory,
+EvidenceRetriever, ReasoningEngine, DecisionSystem, OutcomeEvaluator,
+TemporalEvidenceAdapter, PendingDecisionLifecycle, InternalIntentionHandlers,
+CognitiveRuntimeAdapter/Integration, FailureIsolation, WorkingMemory,
+Attention, SemanticMemory, GoalSystem, CuriositySystem,
+GuardedSubgoalCreation), and the **complete suite passing: 629 tests,
+38 files** (`npm test`, exit 0) in a disposable copy of the working tree
+under `%TEMP%` (robocopy excluding `.git`/`*.db`, junctioned
+`node_modules`, `ml/` excluded except the imported `scenarios.ts` fixture),
+so the original `data/*.db` files were never opened by the full suite;
+their SHA-256 hashes are identical before and after (recorded in
+`docs/experiments/M14C_F_INTEGRATED_COGNITIVE_BETA_REPORT.md` §8). This
+supersedes the M14c-A–E "full suite not rerun" notes: no tracked database
+artifacts remain (`git ls-files data/` → only `data/.gitkeep`). Verdict:
+**COMPLETE_WITH_LIMITATIONS** (M14c-E remains BLOCKED/marker-only; pending
+state is process-local). `npx tsc --noEmit --skipLibCheck` reports **880**
+diagnostics repo-wide (857 baseline + 23 TS1295 configuration-class lines
+in the new test file; zero semantic errors in M14c-F files; the
+repository-wide typecheck still exits 1 on pre-existing debt).
 
 Final M14b run (Windows, after independent-audit remediation and the
 decision-time cutoff correction): **455 tests passing, 0 failing** (31 files):

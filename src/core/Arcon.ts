@@ -19,6 +19,11 @@ import { GoalEvaluator } from "../cognition/goals/GoalEvaluator.js";
 import { EvidenceRetriever } from "../cognition/reasoning/EvidenceRetriever.js";
 import { ReasoningEngine } from "../cognition/reasoning/ReasoningEngine.js";
 import { CognitiveRuntimeAdapter } from "../cognition/runtime/CognitiveRuntimeAdapter.js";
+import { PendingDecisionLifecycle } from "../cognition/runtime/PendingDecisionLifecycle.js";
+import { InternalIntentionDispatcher } from "../cognition/runtime/InternalIntentionHandlers.js";
+import { PendingDecisionStore } from "../cognition/decision/PendingDecisionStore.js";
+import { TemporalEvidenceAdapter } from "../cognition/decision/TemporalEvidenceAdapter.js";
+import { OutcomeEvaluator } from "../cognition/decision/OutcomeEvaluator.js";
 
 import type { Observation } from "./types.js";
 import type { Episode } from "../memory/EpisodicMemory.js";
@@ -56,6 +61,15 @@ export class Arcon {
   readonly evidenceRetriever: EvidenceRetriever;
   readonly reasoningEngine: ReasoningEngine;
   readonly cognitiveRuntime: CognitiveRuntimeAdapter;
+  // M14c-C: bounded in-memory pending-decision lifecycle (process-local;
+  // state is lost on restart). Exposed read-only for diagnostics/tests; the
+  // CognitiveRuntimeAdapter drives it during observe().
+  readonly pendingDecisionStore: PendingDecisionStore;
+  readonly pendingDecisionLifecycle: PendingDecisionLifecycle;
+  // M14c-D: controlled internal intention handlers over verified APIs
+  // (WorkingMemory markers, EvidenceRetriever, ReasoningEngine). Exposed
+  // read-only for diagnostics/tests; driven by CognitiveRuntimeAdapter.
+  readonly intentionDispatcher: InternalIntentionDispatcher;
 
   private pendingWorkspaceEntryId: string | null = null;
   private readonly goalWmEntries = new Map<string, string>();
@@ -145,11 +159,29 @@ export class Arcon {
       predictionSystem: this.prediction,
     });
 
+    // M14c-C: pending decisions are evaluated only through the M14c-B
+    // temporal adapter over the same EpisodicMemory and the existing
+    // OutcomeEvaluator. In-memory only; no persistence and no shutdown hook.
+    this.pendingDecisionStore = new PendingDecisionStore();
+    this.pendingDecisionLifecycle = new PendingDecisionLifecycle({
+      store: this.pendingDecisionStore,
+      temporalAdapter: new TemporalEvidenceAdapter(this.episodicMemory),
+      outcomeEvaluator: new OutcomeEvaluator(),
+      events: this.events,
+    });
+    this.intentionDispatcher = new InternalIntentionDispatcher({
+      workingMemory: this.workingMemory,
+      retriever: this.evidenceRetriever,
+      reasoningEngine: this.reasoningEngine,
+    });
+
     this.cognitiveRuntime = new CognitiveRuntimeAdapter({
       retriever: this.evidenceRetriever,
       reasoningEngine: this.reasoningEngine,
       workingMemory: this.workingMemory,
       events: this.events,
+      pendingDecisionLifecycle: this.pendingDecisionLifecycle,
+      intentionDispatcher: this.intentionDispatcher,
     });
 
     this.reconstructConcepts();

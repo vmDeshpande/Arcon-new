@@ -7,12 +7,22 @@ import type { CandidateActionType, DecisionResult } from "../decision/types.js";
 import type { EvidenceRetriever } from "../reasoning/EvidenceRetriever.js";
 import type { ReasoningEngine } from "../reasoning/ReasoningEngine.js";
 import type { EvidenceReference, ReasoningResult } from "../reasoning/types.js";
+import type {
+  PendingDecisionLifecycleLike,
+  PendingDecisionProcessingOutcome,
+  PendingDecisionRegistrationOutcome,
+} from "./PendingDecisionLifecycle.js";
+import type {
+  InternalIntentionDispatcher,
+  InternalIntentionOutcome,
+} from "./InternalIntentionHandlers.js";
 
 // M14c-A runtime adapter types. The adapter connects the existing Arcon
 // observation lifecycle to M14a (EvidenceRetriever/ReasoningEngine) and
-// M14b (DecisionSystem) for decision generation only. It records internal
-// intention markers and publishes DECISION_MADE; it never executes an
-// intention, tracks pending decisions, or evaluates outcomes (later phases).
+// M14b (DecisionSystem). It records internal intention markers and publishes
+// DECISION_MADE; it never executes an intention. M14c-C optionally adds
+// pending-decision processing/registration around decision generation;
+// intention execution remains a later phase (M14c-D).
 
 export interface CognitiveRuntimeAdapterDeps {
   retriever: Pick<EvidenceRetriever, "retrieve">;
@@ -29,6 +39,17 @@ export interface CognitiveRuntimeAdapterDeps {
   // clock is the adapter's monotonic observation-time clock. Tests may
   // inject a double instead.
   decisionSystem?: Pick<DecisionSystem, "decide">;
+  // Optional M14c-C pending-decision lifecycle. When supplied, pre-existing
+  // pending decisions are processed against the newly persisted episode
+  // before this observation's own decision is generated, and an eligible
+  // selected decision is registered only after the existing marker/event
+  // path completes. When omitted, M14c-A behaviour is unchanged.
+  pendingDecisionLifecycle?: PendingDecisionLifecycleLike;
+  // Optional M14c-D internal intention dispatcher. When supplied, the
+  // eligible selected intention is dispatched exactly once after the
+  // existing marker/event path and pending registration. When omitted, no
+  // intention is executed beyond the M14c-A marker.
+  intentionDispatcher?: Pick<InternalIntentionDispatcher, "dispatch">;
   workingMemory: Pick<WorkingMemory, "add">;
   events: Pick<EventBus, "publish">;
 }
@@ -72,5 +93,8 @@ export interface CognitiveRuntimeResult {
   markerEntryId: string | null;
   eventPublished: boolean;
   evidenceRefs: EvidenceReference[];
+  pendingOutcomes: PendingDecisionProcessingOutcome[];
+  pendingRegistration: PendingDecisionRegistrationOutcome | null;
+  intentionOutcome: InternalIntentionOutcome | null;
   limitations: string[];
 }

@@ -13,6 +13,7 @@ cognitive agent.
 | [COGNITIVE_ARCHITECTURE.md](./COGNITIVE_ARCHITECTURE.md) | The cognitive loop: Observation → Working Memory → Attention → ConceptFormation → Association → Prediction → Learning → PatternStore → Episodic/Semantic Memory → MemoryConsolidation → Motivation → Curiosity → Goals → GoalEvaluator → CognitiveRuntimeAdapter (M14c-A–D) |
 | [COGNITIVE_RUNTIME.md](./COGNITIVE_RUNTIME.md) | M14c cognitive runtime implementation: M14c-A–D complete, M14c-E BLOCKED, M14c-F COMPLETE_WITH_LIMITATIONS; runtime ordering, authority, limitations |
 | [LANGUAGE_INTEGRATION.md](./LANGUAGE_INTEGRATION.md) | M17 language integration design: Phase 1 COMPLETE, Phase 2 COMPLETE (smoke-tested), Phase 3 COMPLETE_WITH_LIMITATIONS, Production bridge COMPLETE; feature flag default OFF, conversation history, context serializer reuse, model authority boundaries |
+| [LANGUAGE_ARCHITECTURE.md](./LANGUAGE_ARCHITECTURE.md) | M15-A language subsystem data contracts: language observations, token/segment records, lexical entries, word-concept/episode associations, co-occurrence evidence, grounding confidence, learning events, evaluation examples; contracts only, no language acquisition |
 | [MODEL_DEVELOPMENT.md](./MODEL_DEVELOPMENT.md) | Models, adapters, datasets, training experiments, evaluation, model selection and limitations; v0.2/v0.3/v0.4 pilot results |
 | [DEVELOPMENT.md](./DEVELOPMENT.md) | Prerequisites, installation, configuration, running Arcon, development workflow, commands |
 | [TESTING.md](./TESTING.md) | Test suites, test commands, verified results, milestone test history, Windows EBUSY investigation |
@@ -59,7 +60,7 @@ M1–M13, M14a, M14b, M14c-A–D complete; M14c-E **BLOCKED**; M14c-F
 **COMPLETE_WITH_LIMITATIONS**. M17 Phase 1 **COMPLETE**; M17 Phase 2
 **COMPLETE**; M17 Phase 3 **COMPLETE_WITH_LIMITATIONS**; M17 Production
 bridge **COMPLETE** (feature flag default OFF; no adapter promoted to
-production). Latest suite: **753 tests passing across 46 files**.
+production). Latest suite: **804 tests passing across 47 files**.
 See [COGNITIVE_RUNTIME.md](./COGNITIVE_RUNTIME.md),
 [LANGUAGE_INTEGRATION.md](./LANGUAGE_INTEGRATION.md),
 [TESTING.md](./TESTING.md) and [ARCON_ROADMAP_v2.md](./ARCON_ROADMAP_v2.md).

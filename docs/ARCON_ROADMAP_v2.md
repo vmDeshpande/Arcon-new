@@ -5,7 +5,7 @@
 **Roadmap version:** 2.0\
 **Date:** 16 December 2026\
 **Repository:** `Arcon-new`\
-**Current milestone:** M14c-F **COMPLETE_WITH_LIMITATIONS** (M14c-E remains BLOCKED); M17 Phase 1 **COMPLETE**; M17 Phase 2 **COMPLETE** (smoke-tested against local v0.2 adapter); M17 Phase 3 **COMPLETE_WITH_LIMITATIONS** (typed EvidenceBundle contract enforced, CognitiveContextProvider wired, ShadowModeSession invoked via `propose()`, authority boundaries preserved; deterministic comparison requires correlated decision; live local-model verification not completed); M17 Production bridge **COMPLETE** (ArconLanguageBridge connects Arcon cognitive runtime to LanguageInterface via CognitiveContextProvider, feature flag default OFF; no adapter promoted to production). Ready for M15-A / LLM-0 design work.\
+**Current milestone:** M14c-F **COMPLETE_WITH_LIMITATIONS** (M14c-E remains BLOCKED); M17 Phase 1 **COMPLETE**; M17 Phase 2 **COMPLETE** (smoke-tested against local v0.2 adapter); M17 Phase 3 **COMPLETE_WITH_LIMITATIONS** (typed EvidenceBundle contract enforced, CognitiveContextProvider wired, ShadowModeSession invoked via `propose()`, authority boundaries preserved; deterministic comparison requires correlated decision; live local-model verification not completed); M17 Production bridge **COMPLETE** (ArconLanguageBridge connects Arcon cognitive runtime to LanguageInterface via CognitiveContextProvider, feature flag default OFF; no adapter promoted to production). M15-A **COMPLETE** (language architecture and data contracts); M15-B **IN PROGRESS** (language data collection and provenance).\
 **Development philosophy:** Beta First, Sophistication Later
 
 ------------------------------------------------------------------------
@@ -510,7 +510,7 @@ mean Arcon has acquired natural language understanding.**
 Do not begin by training a large neural model. First establish what
 Arcon can observe, store, associate, and evaluate about language.
 
-### M15-A --- Language architecture and data contracts
+### M15-A --- Language architecture and data contracts **COMPLETE**
 
 Design the language subsystem interfaces.
 
@@ -527,7 +527,7 @@ than duplicating facts.
 **Acceptance:** typed contracts and architecture documentation; no
 neural training yet.
 
-### M15-B --- Language data collection and provenance
+### M15-B --- Language data collection and provenance **IN PROGRESS**
 
 Build a local, consent-aware data pipeline.
 
@@ -1126,7 +1126,7 @@ turn provisional limits into permanent requirements without measurement.
 
 **M14c-F --- Integrated cognitive Beta verification: COMPLETE_WITH_LIMITATIONS** (M14c-E remains BLOCKED; `propose_subgoal` marker-only). M17 Phase 1 is **COMPLETE**; M17 Phase 2 is **COMPLETE** (smoke-tested against local v0.2 adapter); M17 Phase 3 is **COMPLETE_WITH_LIMITATIONS** (typed EvidenceBundle contract, CognitiveContextProvider, ShadowModeSession wiring, authority boundaries preserved).
 
-**Current next milestone: M15-A --- Language architecture and data contracts** (definitions only; no neural training), with **LLM-0 base-model research/selection** prepared in parallel at the design level.
+**Current next milestone: M15-B --- Language data collection and provenance** (consent-aware data pipeline, provenance, deduplication, privacy, splitting, reproducible preprocessing), with **LLM-0 base-model research/selection** prepared in parallel at the design level.
 
 The LLM-0 base-model research can be prepared in parallel at the
 design/experiment-infrastructure level after the relevant interfaces

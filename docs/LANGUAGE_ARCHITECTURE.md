@@ -265,3 +265,139 @@ flowchart LR
 The shaded `Concept` and `Episode` nodes are authoritative cognitive
 stores owned by the Cognition Engine; the language subsystem only
 references them by ID.
+
+## 16. M15-B — Language data collection and provenance
+
+M15-B establishes a governed, reproducible, privacy-conscious language
+data collection and preparation foundation. It builds on the M15-A
+contracts (`src/language/types.ts`) and adds data-governance types and
+a pure, deterministic pipeline in:
+
+- `src/language/dataGovernance.ts` — types for data sources, consent
+  records, provenance, transformation history, prepared records, split
+  configuration and manifest, dataset manifest, preprocessing manifest,
+  privacy filter rules, ingestion results, and deletion records.
+- `src/language/dataPipeline.ts` — pure functions for authorization,
+  ingestion, deduplication, privacy filtering, deletion propagation,
+  deterministic splitting, preprocessing manifest generation, and
+  manifest validation.
+- `tests/LanguageDataPipeline.test.ts` — focused tests covering
+  authorization, provenance, ingestion, deduplication, privacy,
+  splitting, preprocessing, and end-to-end pipeline behavior.
+
+### 16.1 Authorized data sources
+
+Every collected source is represented by a `DataSource` with a required
+`ConsentRecord`. Consent statuses are `granted`, `revoked`, `pending`,
+and `denied`. A source is authorized only when consent is `granted`,
+not expired, and grants at least one purpose. `denied`, `revoked`,
+`pending`, and expired consent all result in a quarantined (rejected)
+source. Sources with missing or ambiguous authorization are rejected.
+
+No conversation is automatically included in a dataset. There is no
+background conversation collector and no automatic collection through
+application startup. Ingestion requires an explicit `DataSource`.
+
+### 16.2 Consent lifecycle
+
+- **Granted**: source may be ingested for the authorized purposes.
+- **Revoked**: source is quarantined; a `DeletionRecord` can propagate
+  the deletion to derived records.
+- **Pending**: source is rejected until consent is granted.
+- **Denied**: source is rejected.
+- **Expired**: a `granted` consent with a past `expiresAt` is treated as
+  unauthorized.
+
+Consent is tied to a specific source and permitted purpose. Data must
+not be reused for a different purpose without appropriate authorization.
+
+### 16.3 Provenance model
+
+Every `PreparedRecord` carries a `SourceProvenance` with:
+
+- Source ID, type, URI, and content hash (SHA-256 of raw content).
+- License and consent reference.
+- Collection timestamp and original source reference.
+
+A `TransformationRecord` is appended for every pipeline step
+(`ingest`, `deduplicate`, `privacy_filter`, `split`, `preprocess`),
+recording input/output hashes, record counts, pipeline version, and
+configuration. Source provenance is never overwritten during
+transformations. Immutable source records and explicitly versioned
+derived datasets are preferred.
+
+### 16.4 Ingestion and validation
+
+`ingestSource` validates source authorization, computes the content
+hash, normalizes whitespace, and produces a `PreparedRecord`. Malformed
+or unauthorized sources are rejected with a descriptive reason. Original
+input is not mutated.
+
+### 16.5 Deduplication
+
+`deduplicate` performs exact duplicate detection using SHA-256 content
+hashing on normalized content. It is deterministic and order-independent
+(records are sorted by recordId before processing). The original source
+record is preserved; duplicates are excluded with reason
+`excluded_duplicate` or `excluded_conflict` when provenance or
+authorization conflicts. Conflicting provenance is never silently
+merged.
+
+### 16.6 Privacy filtering and deletion
+
+`applyPrivacyFilter` applies configurable `PrivacyFilterRule` entries
+(regex pattern + action: `none`, `redact`, or `exclude`). Each record
+receives a `PrivacyOutcome` with action, review status, exclusion
+reason, and a redaction summary that never contains the sensitive
+content itself. Automated privacy detection has documented limitations;
+a regex-based filter does not guarantee complete PII removal.
+
+`propagateDeletion` removes records matching a `DeletionRecord` and
+ensures deleted records do not reappear in subsequent pipeline runs.
+
+### 16.7 Dataset splitting
+
+`splitDataset` produces reproducible train/validation/test assignments
+using a recorded seed and hash-based deterministic sorting. When
+`groupBySource` is enabled, all records from the same source are
+assigned to the same split to prevent leakage. `protectTestRecords`
+marks test records as protected so they are never reassigned to
+training. Leakage checks verify no record or group spans multiple
+splits and that protected test records remain in test.
+
+If a dataset contains too little data for a valid split, the split
+ratios must sum to 1.0; the pipeline reports the limitation rather than
+inventing examples.
+
+### 16.8 Reproducible preprocessing
+
+`buildPreprocessingManifest` and `validateDatasetManifest` generate and
+verify reproducible preprocessing manifests. Every manifest records:
+
+- Input dataset ID and source hashes.
+- Pipeline version and configuration.
+- Deduplication policy and privacy configuration.
+- Split configuration.
+- Output dataset ID and hash.
+- Record counts (input, output, rejected, excluded).
+- Transformation history.
+
+Equivalent inputs and configuration produce reproducible outputs. There
+are no hidden environmental dependencies or uncontrolled randomness.
+
+### 16.9 Boundaries between milestones
+
+M15-B does not implement:
+
+- Tokenization or segmentation algorithms (M15-C).
+- Lexical learning or word-to-concept learning (M15-D).
+- Language-model training, fine-tuning, or model selection (LLM-1+).
+- Automatic memory mutation, goal creation, or decision changes.
+- Automatic capture of user conversations.
+- Changes to M14c, M17, or the Core Principle.
+
+Previous experimental datasets under `ml/arcon-slm/datasets/` (v0.2,
+v0.3, v0.4, v0.4.1) remain unchanged. M15-B documents which existing
+assets are pilot experiment artifacts and which are governed under the
+new pipeline.
+

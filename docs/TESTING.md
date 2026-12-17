@@ -47,6 +47,7 @@
 | `tests/ShadowProposalIntegration.test.ts` | M17 Phase 3 shadow proposals: `ShadowModeSession` imported and invoked via `LanguageInterface.propose()`; `propose()` routes through `ShadowModeSession.propose()` with `ModelWorker` as transport; `ShadowResult` mapped to return type (accepted/rejected/transport_error/disabled); `deterministicAgreement: null` when no correlated decision supplied; proposals are shadow-only, never executed |
 | `tests/ArconLanguageBridge.test.ts` | M17 Production bridge: `ArconLanguageBridge` connects `Arcon` + `LanguageInterface` via `CognitiveContextProvider`; provider config, evidence association, context propagation, stale-context prevention (observe → converse → turn complete), disabled flag, model failure recovery, propose with deterministic agreement, authority boundary (no `Arcon.observe()` call, no state mutation), shutdown delegation; 15 tests |
 | `tests/GroundedLanguageResponse.test.ts` | M17 Phase 2 grounded responses: conversational response references serialized cognitive context when available; user message recorded before model consultation; assistant message appended only after successful validation; `context_unavailable` handled when no provider returns null |
+| `tests/LanguageDataPipeline.test.ts` | M15-B language data governance: authorization (granted/revoked/pending/denied/expired consent), provenance (source ID, content hash, transformation history, manifest integrity), ingestion (valid/malformed/unsupported sources, input immutability), deduplication (exact duplicates, deterministic order-independent output, conflicting provenance), privacy (sensitive record identification, redaction, exclusion reasons, deletion propagation), splitting (deterministic assignments, train/validation/test separation, group-level leakage prevention, protected test records), preprocessing (reproducible manifests, configuration change detection) |
 
 Python worker tests:
 
@@ -291,6 +292,8 @@ Per-milestone verified results (from `docs/archive/BETA_STATUS.md`):
 | M14b | 455 | PASS | 377 baseline + 78 M14b tests |
 | M14c-F | 629 | PASS | Full suite, disposable copy of working tree; original DB hashes unchanged |
 | M17 Phase 1+2+3 | 753 | PASS | 46 files; includes 15 bridge tests |
+| M15-A | 804 | PASS | 47 files; language contracts |
+| M15-B | 838 | PASS | 48 files; adds 34 data governance tests |
 | Python parity | — | PASS | `python/tests/test_worker.py` runs in venv |
 
 Per-milestone within M13:

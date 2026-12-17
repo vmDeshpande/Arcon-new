@@ -596,7 +596,7 @@ Known limitations: flat (non-hierarchical) concepts only; no split/merge,
 drift detection, multiple prototypes per concept, or migration (see above);
 single configurable global threshold; order-sensitive incremental
 assignment; session-local concept identity. Deferred improvements are listed
-in `docs/RESEARCH.md` and `docs/BETA_STATUS.md`.
+in `docs/RESEARCH.md` and `docs/archive/BETA_STATUS.md`.
 
 ### Memory Consolidation (`src/memory/MemoryConsolidation.ts`)
 
@@ -905,7 +905,5 @@ language interface calling `Arcon.observe()`.
   disabled by default (`enableArconBridge: false`, feature flag OFF). Explicit
   enablement is required; no adapter is promoted to production.
 
-See `docs/LANGUAGE_INTEGRATION.md` for the full M17 interface contract and
-`docs/experiments/PRODUCTION_COGNITIVE_CONTEXT_INTEGRATION_REPORT.md` for the
-production integration report.
+See `docs/LANGUAGE_INTEGRATION.md` for the full M17 interface contract and the production cognitive context integration report.
 

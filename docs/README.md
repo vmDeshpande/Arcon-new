@@ -12,21 +12,27 @@ cognitive agent.
 | [ARCHITECTURE.md](./ARCHITECTURE.md) | Implemented system architecture, subsystems, data flow, persistence, TypeScript/Python boundary, official v2 direction |
 | [COGNITIVE_ARCHITECTURE.md](./COGNITIVE_ARCHITECTURE.md) | The cognitive loop: Observation → Working Memory → Attention → ConceptFormation → Association → Prediction → Learning → PatternStore → Episodic/Semantic Memory → MemoryConsolidation → Motivation → Curiosity → Goals → GoalEvaluator → CognitiveRuntimeAdapter (M14c-A–D) |
 | [COGNITIVE_RUNTIME.md](./COGNITIVE_RUNTIME.md) | M14c cognitive runtime implementation: M14c-A–D complete, M14c-E BLOCKED, M14c-F COMPLETE_WITH_LIMITATIONS; runtime ordering, authority, limitations |
-| [LANGUAGE_INTEGRATION.md](./LANGUAGE_INTEGRATION.md) | M17 language integration design: Phase 1 COMPLETE, Phase 2 NOT STARTED; feature flag default OFF, conversation history, context serializer reuse, model authority boundaries, missing components |
+| [LANGUAGE_INTEGRATION.md](./LANGUAGE_INTEGRATION.md) | M17 language integration design: Phase 1 COMPLETE, Phase 2 COMPLETE (smoke-tested), Phase 3 COMPLETE_WITH_LIMITATIONS, Production bridge COMPLETE; feature flag default OFF, conversation history, context serializer reuse, model authority boundaries |
 | [MODEL_DEVELOPMENT.md](./MODEL_DEVELOPMENT.md) | Models, adapters, datasets, training experiments, evaluation, model selection and limitations; v0.2/v0.3/v0.4 pilot results |
 | [DEVELOPMENT.md](./DEVELOPMENT.md) | Prerequisites, installation, configuration, running Arcon, development workflow, commands |
-| [TESTING.md](./TESTING.md) | Test suites, test commands, verified results, Windows EBUSY investigation |
-| [BETA_STATUS.md](./BETA_STATUS.md) | Milestone status and verified test evidence |
-| [RESEARCH.md](./RESEARCH.md) | Future research directions, labeled as research, not implemented functionality |
+| [TESTING.md](./TESTING.md) | Test suites, test commands, verified results, milestone test history, Windows EBUSY investigation |
 
 ## Experiments (retained as historical reference)
 
 | Document | Purpose |
 |---|---|
 | [experiments/LLM_COGNITIVE_SCENARIOS.md](./experiments/LLM_COGNITIVE_SCENARIOS.md) | Five pre-registered fixed cognitive scenarios — the evaluation contract; expected outcomes must not be edited after model results exist |
-| [archive/M13_M14_AUDIT_REPORT.md](./archive/M13_M14_AUDIT_REPORT.md) | Historical pre-M14 audit and M14 blueprint; superseded where it conflicts with the v2 documents |
 
-Individual milestone experiment reports (M14c-B–F, M17 readiness, LLM-0/LLM-1 pilot reports) have been consolidated into `COGNITIVE_RUNTIME.md`, `LANGUAGE_INTEGRATION.md` and `MODEL_DEVELOPMENT.md`. The standalone reports under `docs/experiments/` that predate this consolidation are retained only where they contain unique historical findings not captured above; references to removed report paths have been updated.
+Individual milestone experiment reports (M14c-B–F, M17 Phase 2, M17 Phase 3, production bridge) have been consolidated into `LANGUAGE_INTEGRATION.md`, `TESTING.md`, and `ARCHITECTURE.md`. The standalone reports under `docs/experiments/` that predate this consolidation have been archived to `docs/archive/` where they contain unique empirical evidence; references to removed report paths have been updated.
+
+## Archive (superseded reports)
+
+| Document | Purpose |
+|---|---|
+| [archive/M13_M14_AUDIT_REPORT.md](./archive/M13_M14_AUDIT_REPORT.md) | Historical pre-M14 audit and M14 blueprint; superseded where it conflicts with the v2 documents |
+| [archive/BETA_STATUS.md](./archive/BETA_STATUS.md) | Historical per-milestone verified test evidence; consolidated into TESTING.md |
+| [archive/M17_PHASE_2_LIVE_INFERENCE_REPORT.md](./archive/M17_PHASE_2_LIVE_INFERENCE_REPORT.md) | Historical M17 Phase 2 smoke test results; consolidated into LANGUAGE_INTEGRATION.md and TESTING.md |
+| [archive/M17_PHASE_3_RUNTIME_VERIFICATION_REPORT.md](./archive/M17_PHASE_3_RUNTIME_VERIFICATION_REPORT.md) | Historical M17 Phase 3 live verification results (Flow A/Flow B grounding assessment); consolidated into TESTING.md and LANGUAGE_INTEGRATION.md |
 
 ## Project principle
 
@@ -51,8 +57,9 @@ governance concerns remain in force in updated form.
 
 M1–M13, M14a, M14b, M14c-A–D complete; M14c-E **BLOCKED**; M14c-F
 **COMPLETE_WITH_LIMITATIONS**. M17 Phase 1 **COMPLETE**; M17 Phase 2
-**NOT STARTED**. No language model is integrated into live conversations.
-See [BETA_STATUS.md](./BETA_STATUS.md),
-[COGNITIVE_RUNTIME.md](./COGNITIVE_RUNTIME.md),
-[LANGUAGE_INTEGRATION.md](./LANGUAGE_INTEGRATION.md) and
-[ARCON_ROADMAP_v2.md](./ARCON_ROADMAP_v2.md).
+**COMPLETE**; M17 Phase 3 **COMPLETE_WITH_LIMITATIONS**; M17 Production
+bridge **COMPLETE** (feature flag default OFF; no adapter promoted to
+production). Latest suite: **753 tests passing across 46 files**.
+See [COGNITIVE_RUNTIME.md](./COGNITIVE_RUNTIME.md),
+[LANGUAGE_INTEGRATION.md](./LANGUAGE_INTEGRATION.md),
+[TESTING.md](./TESTING.md) and [ARCON_ROADMAP_v2.md](./ARCON_ROADMAP_v2.md).

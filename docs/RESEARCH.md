@@ -40,7 +40,7 @@ Not implemented.
 
 Learning progress (reduction in prediction error over time) as an exploration
 signal, balanced against raw novelty (noise chasing). A minimum viable
-signal-driven mechanism is **implemented (M13)** — see `docs/BETA_STATUS.md`.
+signal-driven mechanism is **implemented (M13)** — see `docs/archive/BETA_STATUS.md`.
 Principled signal derivation and learning-progress formulations remain
 research directions.
 

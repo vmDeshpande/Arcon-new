@@ -95,7 +95,7 @@ Pretrained weights do not compromise Arcon's independence. Arcon continues to ow
 | Area | Status | Notes |
 |---|---|---|
 | Cognitive runtime (M14c) | M14c-F **COMPLETE_WITH_LIMITATIONS** | M14c-A–D complete; M14c-E **BLOCKED** (subgoal creation, marker-only `propose_subgoal`) |
-| Language integration (M17) | Phase 1 **COMPLETE**; Phase 2 **NOT STARTED** | Feature flag default OFF; no model connected to live conversation |
+| Language integration (M17) | Phase 1 **COMPLETE**; Phase 2 **COMPLETE**; Phase 3 **COMPLETE_WITH_LIMITATIONS**; Production bridge **COMPLETE** | Feature flag default OFF; no adapter promoted to production |
 | Model development (LLM-0+) | Pilot family executed | v0.2 = experimental conversational reference candidate; v0.4 = `NO_MEANINGFUL_IMPROVEMENT`, not promoted; none production-ready |
 
 ## Architecture
@@ -138,7 +138,7 @@ The intended local foundation model will provide:
 
 The model may interpret and propose. It cannot independently authorize actions, overwrite authoritative memory, or override the Cognition Engine.
 
-**Current state:** M17 Phase 1 delivers the typed conversational interface boundary (feature flag default OFF, bounded conversation history, `converse` / `requestCognitiveContext`) without connecting model-generated proposals to the cognitive runtime. M17 Phase 2 (model wiring, response generation) is not started. No natural-language conversation exists in the runtime yet.
+**Current state:** M17 Phase 1 delivers the typed conversational interface boundary (feature flag default OFF, bounded conversation history, `converse` / `requestCognitiveContext`). M17 Phase 2 (model wiring, response generation) is COMPLETE and smoke-tested against the local v0.2 adapter. M17 Phase 3 (cognitive context wiring, ShadowModeSession integration) is COMPLETE_WITH_LIMITATIONS. The M17 Production bridge (`ArconLanguageBridge`) connects Arcon's cognitive runtime to `LanguageInterface` via `CognitiveContextProvider` — observe → converse via bridge, with stale-context prevention. No natural-language conversation exists in the runtime by default; the feature flag must be explicitly enabled.
 
 ### 2. Cognition Engine — implemented through M14c-F
 
@@ -224,8 +224,8 @@ The implemented cognitive runtime has reached **M14c-F (COMPLETE_WITH_LIMITATION
       Evidence retrieval, reasoning, decision selection, pending-decision lifecycle, and intention dispatch integrated into the observation pipeline. M14c-E subgoal creation BLOCKED (marker-only).
     </td>
     <td width="50%">
-      <strong>Language interface boundary (M17 Phase 1)</strong><br>
-      Typed conversational interface, feature flag default OFF, bounded conversation history; context serializer reuse; no model connected to live conversation.
+      <strong>Language interface boundary (M17 Phase 1–3)</strong><br>
+      Typed conversational interface, feature flag default OFF, bounded conversation history; context serializer reuse; CognitiveContextProvider; ShadowModeSession wired into `propose()`; `context_unavailable` when no context available; ArconLanguageBridge connects cognitive runtime to LanguageInterface via CognitiveContextProvider (observe → converse via bridge; stale-context prevention). No model connected to live conversation by default.
     </td>
   </tr>
   <tr>
@@ -242,13 +242,13 @@ The implemented cognitive runtime has reached **M14c-F (COMPLETE_WITH_LIMITATION
 
 ### What is not implemented yet
 
-- Natural-language LLM conversation in the runtime (M17 Phase 2 not started).
-- A production tool execution system and permission framework (no Tool Execution Engine exists).
+- A production tool execution system and permission framework (no Tool Execution Engine exists; LLM-2 not started).
 - Real microphone capture, speech recognition, and speech synthesis.
 - Multimodal language/cognition integration (M16/M18+).
 - Cross-restart retention of pending/handler state (process-local only).
+- LLM-1 acceptance criteria not met (v0.4 verdict: NO_MEANINGFUL_IMPROVEMENT; no adapter production-ready).
 
-See [Beta Status](docs/BETA_STATUS.md) for verified implementation status and limitations.
+See [Testing](docs/TESTING.md) for verified implementation status and limitations.
 
 ## Cognitive processing pipeline
 
@@ -465,7 +465,9 @@ Milestones are dependency-based, not calendar promises. Work advances when accep
 | M16 | Grounded language and memory integration | Not started |
 | LLM-3 | Evaluation and controlled model improvement | Not started |
 | M17 Phase 1 | Language interface & conversation context foundation | **COMPLETE** |
-| M17 Phase 2 | Conversational model wiring & response generation | **NOT STARTED** |
+| M17 Phase 2 | Conversational model wiring & response generation | **COMPLETE** (smoke-tested against local v0.2 adapter) |
+| M17 Phase 3 | Cognitive context wiring & ShadowModeSession integration | **COMPLETE_WITH_LIMITATIONS** |
+| M17 Production | Arcon → LanguageInterface bridge via CognitiveContextProvider | **COMPLETE** (feature flag default OFF) |
 | M18+ | Voice and multimodal development | Future |
 
 ### Model development sequence
@@ -493,17 +495,17 @@ See [Roadmap](docs/ARCON_ROADMAP_v2.md), [Cognitive Runtime](docs/COGNITIVE_RUNT
 | [Core Principle v2](docs/ARCON_CORE_PRINCIPLE_v2.md) | Governing principles, independence, authority, memory, tools, and learning governance. |
 | [Development Roadmap v2](docs/ARCON_ROADMAP_v2.md) | Authoritative milestone plan from M14c-B through M18+. |
 | [Cognitive Runtime](docs/COGNITIVE_RUNTIME.md) | M14c implementation reference: statuses, runtime ordering, authority, limitations. |
-| [Language Integration](docs/LANGUAGE_INTEGRATION.md) | M17 design: Phase 1 complete, Phase 2 not started; feature flag, conversation history, authority boundaries. |
+| [Language Integration](docs/LANGUAGE_INTEGRATION.md) | M17 design: Phase 1 COMPLETE, Phase 2 COMPLETE, Phase 3 COMPLETE_WITH_LIMITATIONS, Production bridge COMPLETE; feature flag, conversation history, authority boundaries. |
 | [Model Development](docs/MODEL_DEVELOPMENT.md) | Qwen foundation validation, adaptation stages, evaluation, and rollback. |
 | [Architecture](docs/ARCHITECTURE.md) | Implemented system structure, modules, data flow, and persistence. |
 | [Cognitive Architecture](docs/COGNITIVE_ARCHITECTURE.md) | Detailed cognitive lifecycle and component behavior. |
-| [Beta Status](docs/BETA_STATUS.md) | Verified milestone status, test evidence, and current limitations. |
 | [Development](docs/DEVELOPMENT.md) | Setup, configuration, commands, and contributor workflow. |
-| [Testing](docs/TESTING.md) | Test organization, commands, results, and known issues. |
+| [Testing](docs/TESTING.md) | Test organization, commands, results, milestone test history, and known issues. |
 | [Research](docs/RESEARCH.md) | Research directions clearly separated from implemented functionality. |
 | [Documentation Index](docs/README.md) | Entry point for project documentation. |
 | [Python Worker](python/README.md) | Optional perception worker setup and protocol. |
 | [ML Workspace](ml/arcon-slm/README.md) | Dataset, training, and inference setup for the ML experimentation workspace. |
+| [Archive](docs/archive/) | Superseded reports: BETA_STATUS, M17 Phase 2/3 verification reports, M13/M14 audit. |
 
 ## Contributing
 

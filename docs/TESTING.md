@@ -114,6 +114,35 @@ Verified 2026-12-17: v0.2 adapter loaded (~10s, ~1385MB VRAM), `initialize` retu
 
 Live cognitive context integration verified: `converse()` fetches a bounded cognitive context snapshot via `requestCognitiveContext()` and passes it to the model worker through the conversational context provider. Shadow-mode proposals verified: `LanguageInterface.propose()` sends an NDJSON `propose` message to the worker, parses and validates the response through `parseProposalText`/`validateProposal`, and returns accepted/rejected results — proposals are never executed by DecisionSystem.
 
+### M17 Phase 3 live verification results (Flow A + Flow B)
+
+Live end-to-end verification against the real Python model worker (GPU, base model cached at revision `ea980cb0a6c2ae4b936e82123acc929f1cec04c1`, v0.2 adapter at `ml/arcon-slm/outputs/arcon-identity-pilot`):
+
+| Flow | Step | Result |
+|---|---|---|
+| A (grounded chat) | Worker startup | Python model worker started via `spawn()`, protocol v1 |
+| A | Base model loaded | Qwen3-1.7B-Base, ~9.2s load, ~1385MB VRAM |
+| A | Adapter loaded | v0.2 (`ml/arcon-slm/outputs/arcon-identity-pilot`) |
+| A | Cognitive context | Real `EvidenceBundle`: 1 episodic ref (`ep_1`), 1 semantic ref (`sk_1`), 553 bytes serialized |
+| A | `converse()` invoked | Feature flag enabled, provider supplied real context |
+| A | Inference completed | 56.4s total, 500 prompt tokens, 256 output tokens |
+| A | Finish reason | `hit_max_new_tokens` (truncated at 256/256) |
+| B (structured proposal) | `propose()` invoked | `ShadowModeSession` created with `transport: worker` |
+| B | NDJSON `propose` sent | Yes, 314 prompt tokens, 81 output tokens |
+| B | Raw output parsed | Valid JSON, `parseStatus: "direct"` |
+| B | Schema validation | All 7 required fields present |
+| B | Intention type validation | **FAIL** — `"followed_by"` is not a valid `CandidateActionType` |
+| B | `validateProposal()` result | **REJECTED** — `unknown_intention:followed_by` |
+| B | Shadow-mode record | `status: "rejected"`, `reason: "unknown_intention:followed_by"` |
+| B | `deterministicAgreement` | `null` (no correlated decision supplied) |
+
+**Flow A grounding:** The model response was highly repetitive and truncated, did not cite specific evidence IDs, and spoke generically about "a pattern" — not meaningfully grounded. This is a model quality limitation (v0.2 grounded 0/31 on v0.4.1), not a wiring defect.
+
+**Flow B grounding:** The model cited valid evidence references (`episodic:ep_1`, `semantic:sk_1`) that exist in context, but `proposed_intention: "followed_by"` is invalid, so the proposal was correctly rejected — partially grounded but invalid.
+
+**Authority isolation:** Verified in code and live execution — model never calls `Arcon.observe()`, never writes memory, never creates goals, never bypasses DecisionSystem, never executes tools. Python worker only reads NDJSON stdin and writes NDJSON stdout; never accesses `data/arcon.db` or any TypeScript API.
+
+
 Final M14b run (Windows, after independent-audit remediation and the
 decision-time cutoff correction): **455 tests passing, 0 failing** (31 files):
 the 450-test remediation result plus 5 decision-time-cutoff tests
@@ -250,3 +279,27 @@ pre-existing + 13 shadow-mode); Python worker tests pass
 results and honest failure analysis:
 `docs/MODEL_DEVELOPMENT.md` (§§3–7, pilot reports and scenario analysis).
 LLM-3's fixed versioned benchmark harness remains future work.
+
+## Milestone test history
+
+Per-milestone verified results (from `docs/archive/BETA_STATUS.md`):
+
+| Milestone | Tests | Result | Notes |
+|---|---|---|---|
+| M13 | 335 | PASS | M13 audit run; baseline 320 passing / 4 failing before audit fixes |
+| M14a | 377 | PASS | 335 baseline + 42 M14a/remediation tests |
+| M14b | 455 | PASS | 377 baseline + 78 M14b tests |
+| M14c-F | 629 | PASS | Full suite, disposable copy of working tree; original DB hashes unchanged |
+| M17 Phase 1+2+3 | 753 | PASS | 46 files; includes 15 bridge tests |
+| Python parity | — | PASS | `python/tests/test_worker.py` runs in venv |
+
+Per-milestone within M13:
+- Working Memory: **78 tests** passing
+- Episodic Memory: **106 tests** passing
+- Semantic Memory: **141 tests** passing
+- Concept Formation: **189 tests** passing
+- Memory Consolidation: **229 tests** passing
+- Goals & Intrinsic Motivation: **335 tests** passing
+
+All milestone runs had one pre-existing Windows `EBUSY` cleanup flake in `tests/Prediction.test.ts` (test logic passes; temp directory removal races SQLite file lock).
+

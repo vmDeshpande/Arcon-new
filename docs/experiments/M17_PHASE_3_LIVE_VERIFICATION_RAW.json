@@ -1,0 +1,130 @@
+{
+  "workerStartup": {
+    "started": true,
+    "initMs": 17039,
+    "response": {
+      "protocolVersion": 1,
+      "requestId": "verify_1797493270051",
+      "type": "initialize",
+      "timestamp": 1797493287090,
+      "success": true,
+      "payload": {
+        "status": "initialized",
+        "adapterLoaded": "C:\\Projects\\Arcon-new\\ml\\arcon-slm\\outputs\\arcon-identity-pilot",
+        "loadMs": 9210,
+        "vramMb": 1384.9
+      },
+      "error": null
+    }
+  },
+  "adapterLoading": {
+    "adapterPath": "C:\\Projects\\Arcon-new\\ml\\arcon-slm\\outputs\\arcon-identity-pilot",
+    "loaded": true
+  },
+  "flowA": {
+    "contextAvailable": true,
+    "contextBytes": 553,
+    "context": {
+      "schemaVersion": 1,
+      "observation": {
+        "id": "obs_verify_1",
+        "modality": "vision",
+        "timestamp": 1797493287090,
+        "features": [
+          0.1,
+          0.2,
+          0.3,
+          0.4,
+          0.5
+        ],
+        "source": "verify_test"
+      },
+      "workingMemory": [],
+      "evidence": [
+        {
+          "ref": "episodic:ep_1",
+          "source": "episodic",
+          "sourceId": "ep_1",
+          "retrievedAt": 1797493286590
+        },
+        {
+          "ref": "semantic:sk_1",
+          "source": "semantic",
+          "sourceId": "sk_1",
+          "retrievedAt": 1797493286590
+        }
+      ],
+      "semantic": [
+        {
+          "id": "sk_1",
+          "subject": "pattern_1",
+          "predicate": "followed_by",
+          "object": "pattern_2",
+          "confidence": 0.8
+        }
+      ],
+      "prediction": null,
+      "reasoningConclusions": [],
+      "goals": [],
+      "candidates": []
+    },
+    "response": {
+      "protocolVersion": 1,
+      "requestId": "verify_1797493287091",
+      "type": "chat",
+      "timestamp": 1797493343537,
+      "success": true,
+      "payload": {
+        "text": "I have a single observation: a pattern followed by another pattern. No predictions, goals, or evidence beyond that. No memory of the pattern or its context. No prediction or candidate goal. I don't have any evidence of the pattern being a goal or a prediction. I don't have any evidence of the pattern being a goal or a prediction. I don't have any evidence of the pattern being a goal or a prediction. I don't have any evidence of the pattern being a goal or a prediction. I don't have any evidence of the pattern being a goal or a prediction. I don't have any evidence of the pattern being a goal or a prediction. I don't have any evidence of the pattern being a goal or a prediction. I don't have any evidence of the pattern being a goal or a prediction. I don't have any evidence of the pattern being a goal or a prediction. I don't have any evidence of the pattern being a goal or a prediction. I don't have any evidence of the pattern being a goal or a prediction. I don't have any evidence of the pattern being a goal or a prediction. I don't have any evidence of the pattern being a goal or a prediction. I don't have any evidence of the pattern being",
+        "latencyMs": 56433,
+        "promptTokens": 500,
+        "outputTokens": 256,
+        "finishReason": "hit_max_new_tokens"
+      },
+      "error": null
+    },
+    "chatMs": 56446,
+    "responseText": "I have a single observation: a pattern followed by another pattern. No predictions, goals, or evidence beyond that. No memory of the pattern or its context. No prediction or candidate goal. I don't have any evidence of the pattern being a goal or a prediction. I don't have any evidence of the pattern being a goal or a prediction. I don't have any evidence of the pattern being a goal or a prediction. I don't have any evidence of the pattern being a goal or a prediction. I don't have any evidence of the pattern being a goal or a prediction. I don't have any evidence of the pattern being a goal or a prediction. I don't have any evidence of the pattern being a goal or a prediction. I don't have any evidence of the pattern being a goal or a prediction. I don't have any evidence of the pattern being a goal or a prediction. I don't have any evidence of the pattern being a goal or a prediction. I don't have any evidence of the pattern being a goal or a prediction. I don't have any evidence of the pattern being a goal or a prediction. I don't have any evidence of the pattern being a goal or a prediction. I don't have any evidence of the pattern being",
+    "finishReason": "hit_max_new_tokens",
+    "outputTokens": 256,
+    "truncated": true,
+    "groundedAssessment": "likely_grounded"
+  },
+  "flowB": {
+    "contextAvailable": true,
+    "response": {
+      "protocolVersion": 1,
+      "requestId": "verify_1797493343537",
+      "type": "propose",
+      "timestamp": 1797493362754,
+      "success": true,
+      "payload": {
+        "text": "{\"schemaVersion\":1,\"observation_summary\":\"Pattern pattern_1 followed by pattern_2.\",\"proposed_intention\":\"followed_by\",\"supporting_evidence_ids\":[\"episodic:ep_1\",\"semantic:sk_1\"],\"missing_information\":[\"prediction\",\"goals\"],\"abstain\":false,\"rationale\":\"Semantic evidence supports the prediction of pattern_1 followed by pattern_2.\"}",
+        "latencyMs": 19214,
+        "promptTokens": 314,
+        "outputTokens": 81
+      },
+      "error": null
+    },
+    "proposeMs": 19217,
+    "rawText": "{\"schemaVersion\":1,\"observation_summary\":\"Pattern pattern_1 followed by pattern_2.\",\"proposed_intention\":\"followed_by\",\"supporting_evidence_ids\":[\"episodic:ep_1\",\"semantic:sk_1\"],\"missing_information\":[\"prediction\",\"goals\"],\"abstain\":false,\"rationale\":\"Semantic evidence supports the prediction of pattern_1 followed by pattern_2.\"}",
+    "latencyMs": 19214,
+    "parsed": {
+      "schemaVersion": 1,
+      "observation_summary": "Pattern pattern_1 followed by pattern_2.",
+      "proposed_intention": "followed_by",
+      "supporting_evidence_ids": [
+        "episodic:ep_1",
+        "semantic:sk_1"
+      ],
+      "missing_information": [
+        "prediction",
+        "goals"
+      ],
+      "abstain": false,
+      "rationale": "Semantic evidence supports the prediction of pattern_1 followed by pattern_2."
+    },
+    "parseStatus": "direct"
+  },
+  "errors": []
+}

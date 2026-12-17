@@ -162,3 +162,4 @@ Observation
 | EvidenceRetriever / ReasoningEngine | `src/cognition/reasoning/` |
 | DecisionSystem / OutcomeEvaluator | `src/cognition/decision/` |
 | Arcon lifecycle | `src/core/Arcon.ts` |
+| Production cognitive context bridge | `src/llm/arconLanguageBridge.ts` — connects `Arcon` to `LanguageInterface` via `CognitiveContextProvider`; read-only context, never calls `Arcon.observe()`, never mutates state (see `docs/LANGUAGE_INTEGRATION.md`) |

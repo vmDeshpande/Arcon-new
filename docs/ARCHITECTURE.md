@@ -26,8 +26,13 @@ necessarily pretrained-weight independent. Three layers:
   the Cognition Engine and is not the sole authority. M17 Phase 1 (interface
   boundary), Phase 2 (model wiring/response generation), and Phase 3
   (**COMPLETE_WITH_LIMITATIONS**: typed EvidenceBundle contract enforced,
-  CognitiveContextProvider wired, ShadowModeSession invoked via `propose()`,
-  authority boundaries preserved) are complete.
+   CognitiveContextProvider wired, ShadowModeSession invoked via `propose()`,
+   authority boundaries preserved) are complete. The M17 Production bridge
+   (`ArconLanguageBridge`) connects `Arcon`'s production cognitive runtime to
+   `LanguageInterface` via `CognitiveContextProvider`; the provider retrieves
+   read-only cognitive context (evidence, reasoning results, active goals,
+   deterministic candidate type) on each observation-gated conversation turn
+   without calling `Arcon.observe()` or mutating any cognitive store.
 - **Cognition Engine (implemented through M14c-F):** evidence validation,
   reasoning control, uncertainty, goals, decisions, outcome evaluation,
   learning governance. M14c-A–F integrated end to end through
@@ -46,7 +51,7 @@ previous from-scratch-only / no-pretrained-weights rule is superseded;
 historical milestone sections below that say "no LLM" describe those
 milestones as delivered and remain accurate for the current runtime.
 
-Current implementation status: M1–M13, M14a–M14c-F complete (M14c-E subgoal creation BLOCKED/marker-only); M17 Phase 1 language interface boundary complete; M17 Phase 2 complete (model wiring, response generation, live cognitive context integration); M17 Phase 3 **COMPLETE_WITH_LIMITATIONS** (typed EvidenceBundle contract, CognitiveContextProvider, ShadowModeSession wiring, authority boundaries preserved).
+Current implementation status: M1–M13, M14a–M14c-F complete (M14c-E subgoal creation BLOCKED/marker-only); M17 Phase 1 language interface boundary complete; M17 Phase 2 complete (model wiring, response generation, live cognitive context integration); M17 Phase 3 COMPLETE_WITH_LIMITATIONS (typed EvidenceBundle contract, CognitiveContextProvider, ShadowModeSession wiring, authority boundaries preserved); M17 Production bridge complete (ArconLanguageBridge connect Arcon cognitive runtime to LanguageInterface via CognitiveContextProvider, feature flag default OFF).
 
 ## Implemented system
 
@@ -868,4 +873,39 @@ failure-isolated so `Arcon.observe()` always returns its normal workspace
 snapshot. Deferred to later M14c phases: temporal evidence windows,
 pending-decision tracking, runtime outcome evaluation, and actual
 intention execution (including goal creation).
+
+## M17 Production: Cognitive Context Bridge (`src/llm/arconLanguageBridge.ts`)
+
+The production bridge connects Arcon's cognitive runtime to `LanguageInterface`
+so real conversation turns receive current cognitive context without the
+language interface calling `Arcon.observe()`.
+
+- **`ArconLanguageBridge`** wraps an `Arcon` instance and a `LanguageInterface`.
+  It subscribes to `Arcon`'s `OBSERVATION_RECEIVED` event to track the current
+  observation id, then exposes a `CognitiveContextProvider` that reads — never
+  writes — from the runtime:
+  - evidence via `arcon.evidenceRetriever.retrieve()` → `EvidenceBundle`
+  - reasoning via `arcon.reasoningEngine` → `ReasoningResult[]`
+  - active goals via `arcon.goals.getActiveGoals()` → `Goal[]`
+  - deterministic candidate type via `arcon.cognitiveRuntime.decisionSystem.decide()`
+
+- **Turn lifecycle with stale-context prevention:** each `observe()` enables
+  exactly one `converse()` turn. A second `converse()` without a new `observe()`
+  returns `context_unavailable`. A `turnComplete` flag guarantees no stale
+  context leaks across turns.
+
+- **Authority boundaries:** the bridge never calls `Arcon.observe()`, never
+  mutates WorkingMemory/EpisodicMemory/SemanticMemory/goals/any store, and
+  never executes shadow proposals. `deterministicAgreement` is `null` when no
+  correlated decision exists; `LanguageInterface.propose()` accepts an optional
+  `deterministicCandidateType` parameter so agreement can be non-null when a
+  correlated decision is supplied.
+
+- **Feature flag:** the bridge and the production conversation path are
+  disabled by default (`enableArconBridge: false`, feature flag OFF). Explicit
+  enablement is required; no adapter is promoted to production.
+
+See `docs/LANGUAGE_INTEGRATION.md` for the full M17 interface contract and
+`docs/experiments/PRODUCTION_COGNITIVE_CONTEXT_INTEGRATION_REPORT.md` for the
+production integration report.
 

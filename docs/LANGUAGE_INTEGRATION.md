@@ -13,10 +13,15 @@
 | M17 Phase 1 | Language interface & conversation context foundation | **COMPLETE** |
 | M17 Phase 2 | Conversational model wiring & response generation | **COMPLETE** (smoke-tested against local v0.2 adapter) |
 | M17 Phase 3 | Cognitive context wiring & ShadowModeSession integration | **COMPLETE_WITH_LIMITATIONS** |
+| M17 Production | Arcon → LanguageInterface bridge via CognitiveContextProvider | **COMPLETE** |
 
 M17 Phase 2 is complete. The `converse()` path connects through the NDJSON model transport to the persistent Python model worker for real local conversational inference, gated behind the feature flag (default OFF). Smoke test verified end-to-end against the v0.2 adapter on the local GPU.
 
-M17 Phase 3 wiring is complete with limitations. The typed `EvidenceBundle` contract is enforced through `requestCognitiveContext()` and `buildCognitiveContext()` (no `unknown`/`as never`), `converse()` accepts a `CognitiveContextProvider` and returns `context_unavailable` when no context is available instead of fabricating an observation, and `ShadowModeSession` is imported and genuinely invoked by `propose()` — proposals are routed through the session with deterministic comparison (`deterministicAgreement: null` when no correlated decision is supplied). Authority boundaries are preserved: the model never calls `Arcon.observe()`, never writes memory, never creates goals, never bypasses DecisionSystem.
+M17 Phase 3 wiring is complete with limitations. The typed `EvidenceBundle` contract is enforced through `requestCognitiveContext()` and `buildCognitiveContext()` (no `unknown`/`as never`), `converse()` accepts a `CognitiveContextProvider` and returns `context_unavailable` when no context is available instead of fabricating an observation, and `ShadowModeSession` is imported and genuinely invoked by `propose()` — proposals are routed through the session with deterministic comparison (`deterministicAgreement: null` when no correlated decision is supplied).
+
+**M17 Production bridge** (`src/llm/arconLanguageBridge.ts`): `ArconLanguageBridge` connects Arcon's production cognitive runtime to `LanguageInterface` via `CognitiveContextProvider`. The bridge subscribes to `Arcon`'s `OBSERVATION_RECEIVED` event to track the current observation, then provides a read-only provider that retrieves evidence via `arcon.evidenceRetriever.retrieve()`, runs reasoning via `arcon.reasoningEngine`, reads active goals via `arcon.goals.getActiveGoals()`, and computes the deterministic candidate type via `arcon.cognitiveRuntime.decisionSystem.decide()`. The bridge never calls `Arcon.observe()`, never mutates any cognitive store, and enforces stale-context prevention (each `observe()` enables exactly one `converse()` turn; a second `converse()` without a new `observe()` returns `context_unavailable`). `LanguageInterface.propose()` accepts an optional `deterministicCandidateType` parameter so `deterministicAgreement` can be non-null when a correlated decision exists.
+
+Authority boundaries are preserved: the model never calls `Arcon.observe()`, never writes memory, never creates goals, never bypasses DecisionSystem.
 
 ---
 
@@ -163,11 +168,13 @@ M17 Phase 3 wiring is complete with limitations:
 1. Typed `EvidenceBundle` contract: `CognitiveContextRequest.bundle` is `EvidenceBundle | null`, `reasoningResults` is `readonly ReasoningResult[]`, `observation` is `Observation`, `goals` is `readonly Goal[]`, `evaluatedCandidates` is `readonly EvaluatedCandidate[]` — no `unknown`, no `as never` casts.
 2. `CognitiveContextProvider` added to `LanguageInterface` constructor; `converse()` calls it when enabled and returns `context_unavailable` when no provider or null result.
 3. `ShadowModeSession` imported and genuinely invoked by `propose()` through `ShadowModeSession.propose(ctx.context, null)` with `ModelWorker` as `ProposalTransport`; `ShadowResult` mapped to return type; `deterministicAgreement: null` when no correlated decision supplied.
-4. Authority boundaries preserved: model never calls `Arcon.observe()`, never writes memory, never creates goals, never bypasses DecisionSystem; `propose_subgoal` remains marker-only (M14c-E BLOCKED).
+4. `LanguageInterface.propose()` accepts an optional `deterministicCandidateType` parameter; when supplied, `deterministicAgreement` reports whether the shadow proposal agrees with the deterministic decision.
+5. Authority boundaries preserved: model never calls `Arcon.observe()`, never writes memory, never creates goals, never bypasses DecisionSystem; `propose_subgoal` remains marker-only (M14c-E BLOCKED).
+6. `ArconLanguageBridge` (`src/llm/arconLanguageBridge.ts`): connects Arcon's production cognitive runtime to `LanguageInterface` via `CognitiveContextProvider`; subscribes to `OBSERVATION_RECEIVED`, retrieves evidence, runs reasoning, reads active goals, computes deterministic candidate type; enforces stale-context prevention (observe → converse → turn complete); never calls `Arcon.observe()`, never mutates state.
 
 Smoke test (2026-12-17): v0.2 adapter loaded on local GPU (~10s, ~1385MB VRAM), `initialize`/`health_check`/`chat`/`shutdown` all returned valid protocol v1 NDJSON responses. Chat generated an Arcon-aligned response with promptTokens/outputTokens/finishReason correctly propagated. Live cognitive context integration verified: `converse()` fetches a bounded cognitive context snapshot and passes it to the model worker through the conversational prompt.
 
-Tests: `tests/LiveCognitiveContext.test.ts` (9 tests), `tests/ShadowProposalIntegration.test.ts` (7 tests), `tests/GroundedLanguageResponse.test.ts` (6 tests), `tests/LanguageInterface.test.ts`, `tests/LiveModelInference.test.ts` — all passing. Full suite: **738 tests passing** (45 files), up from 728 baseline.
+Tests: `tests/LiveCognitiveContext.test.ts` (9 tests), `tests/ShadowProposalIntegration.test.ts` (7 tests), `tests/GroundedLanguageResponse.test.ts` (6 tests), `tests/LanguageInterface.test.ts`, `tests/LiveModelInference.test.ts`, `tests/ArconLanguageBridge.test.ts` (15 tests) — all passing. Full suite: **753 tests passing** (46 files).
 
 `npx tsc --noEmit` reports pre-existing TS1295/TS1287 configuration-class errors only; **zero new semantic errors** introduced in `src/llm/` or `tests/`.
 

@@ -26,7 +26,7 @@ import { randomUUID } from "node:crypto";
 import type { Observation } from "../core/types.js";
 import type { EvidenceBundle, ReasoningResult } from "../cognition/reasoning/types.js";
 import type { Goal } from "../cognition/goals/GoalSystem.js";
-import type { EvaluatedCandidate } from "../cognition/decision/types.js";
+import type { CandidateActionType, EvaluatedCandidate } from "../cognition/decision/types.js";
 
 import {
   buildCognitiveContext,
@@ -518,7 +518,13 @@ export class LanguageInterface {
    * DecisionSystem — this is a read-only shadow path for analysis.
    * Returns an error (never a fabricated proposal) when validation fails.
    */
-  async propose(request: CognitiveContextRequest): Promise<{
+  async propose(
+    request: CognitiveContextRequest,
+    /** Optional correlated deterministic candidate type. When supplied,
+     * passed to ShadowModeSession.propose() so deterministicAgreement can be
+     * non-null. Defaults to null (no correlated decision). */
+    deterministicCandidateType?: CandidateActionType | null,
+  ): Promise<{
     ok: boolean;
     proposal: ModelProposal | null;
     reason?: string;
@@ -541,7 +547,7 @@ export class LanguageInterface {
       if (!this.shadowSession) {
         this.shadowSession = new ShadowModeSession({ enabled: true, transport: worker });
       }
-      const result = await this.shadowSession.propose(ctx.context, null);
+      const result = await this.shadowSession.propose(ctx.context, deterministicCandidateType ?? null);
       switch (result.status) {
         case "disabled":
           return { ok: false, proposal: null, reason: "shadow_mode_disabled" };

@@ -45,6 +45,7 @@
 | `tests/LiveModelInference.test.ts` | M17 Phase 2 live inference: ModelWorker lifecycle (idle/loaded/stopped, idempotent shutdown), NdjsonModelTransport (start, request/response correlation, stderr logging, exit handling, malformed JSON, oversized request rejection, chat message type, concurrent-request serialization), model selection (base/v0.2/v0.3/v0.4 adapter path resolution, invalid candidate rejection), conversation behavior (first/follow-up messages, isolation, ordering, truncation, dedupe), response validation (ok, empty_output, truncated_generation, timeout, worker_failure), cognitive safety (no memory/goal APIs, no goal/subgoal/memory claims), conversational prompt contract (schema version, identity block, history bounding, Assistant: terminator), ModelWorker path resolution (script, venv python) |
 | `tests/LiveCognitiveContext.test.ts` | M17 Phase 3 live cognitive context: typed `EvidenceBundle` contract (`EvidenceBundle | null`), real `ReasoningResult[]` type, no `unknown`/`as never`, missing bundle, invalid context, mismatched observation IDs, provenance preservation; `converse()` fetches bounded cognitive context via `CognitiveContextProvider` when enabled, passes serialized context to prompt builder; missing context returns `context_unavailable`; no `Arcon.observe()` call; context limits enforced |
 | `tests/ShadowProposalIntegration.test.ts` | M17 Phase 3 shadow proposals: `ShadowModeSession` imported and invoked via `LanguageInterface.propose()`; `propose()` routes through `ShadowModeSession.propose()` with `ModelWorker` as transport; `ShadowResult` mapped to return type (accepted/rejected/transport_error/disabled); `deterministicAgreement: null` when no correlated decision supplied; proposals are shadow-only, never executed |
+| `tests/ArconLanguageBridge.test.ts` | M17 Production bridge: `ArconLanguageBridge` connects `Arcon` + `LanguageInterface` via `CognitiveContextProvider`; provider config, evidence association, context propagation, stale-context prevention (observe → converse → turn complete), disabled flag, model failure recovery, propose with deterministic agreement, authority boundary (no `Arcon.observe()` call, no state mutation), shutdown delegation; 15 tests |
 | `tests/GroundedLanguageResponse.test.ts` | M17 Phase 2 grounded responses: conversational response references serialized cognitive context when available; user message recorded before model consultation; assistant message appended only after successful validation; `context_unavailable` handled when no provider returns null |
 
 Python worker tests:
@@ -89,13 +90,14 @@ diagnostics repo-wide (857 baseline + 23 TS1295 configuration-class lines
 in the new test file; zero semantic errors in M14c-F files; the
 repository-wide typecheck still exits 1 on pre-existing debt).
 
-Final run including M17 Phase 3 (Windows, 2026-12-17): **738 tests passing,
-0 failing** (45 files):
+Final run including M17 Phase 3 + Production bridge (Windows, 2026-12-17): **753 tests passing,
+0 failing** (46 files):
 - M17 LanguageInterface: 29 tests (`tests/LanguageInterface.test.ts`)
 - M17 LiveModelInference: 38 tests (`tests/LiveModelInference.test.ts`)
 - M17 LiveCognitiveContext: 9 tests (`tests/LiveCognitiveContext.test.ts`)
 - M17 ShadowProposalIntegration: 7 tests (`tests/ShadowProposalIntegration.test.ts`)
 - M17 GroundedLanguageResponse: 6 tests (`tests/GroundedLanguageResponse.test.ts`)
+- M17 Production bridge: 15 tests (`tests/ArconLanguageBridge.test.ts`)
 - All pre-existing regression suites: 649 tests
 
 `npx tsc --noEmit` reports **1105** diagnostics repo-wide, all pre-existing TS1295/TS1287 configuration-class errors (CommonJS vs ESM under `verbatimModuleSyntax`) plus pre-existing errors in `ml/arcon-slm/experiments/`; **zero new semantic errors** introduced in `src/llm/` or `tests/`.

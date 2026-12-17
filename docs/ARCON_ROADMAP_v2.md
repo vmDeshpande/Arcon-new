@@ -5,7 +5,7 @@
 **Roadmap version:** 2.0\
 **Date:** 16 December 2026\
 **Repository:** `Arcon-new`\
-**Current milestone:** M14c-F **COMPLETE_WITH_LIMITATIONS** (M14c-E remains BLOCKED); M17 Phase 1 **COMPLETE**; M17 Phase 2 **COMPLETE** (smoke-tested against local v0.2 adapter); M17 Phase 3 **COMPLETE_WITH_LIMITATIONS** (typed EvidenceBundle contract enforced, CognitiveContextProvider wired, ShadowModeSession invoked via `propose()`, authority boundaries preserved; deterministic comparison requires correlated decision; live local-model verification not completed). Ready for M15-A / LLM-0 design work.\
+**Current milestone:** M14c-F **COMPLETE_WITH_LIMITATIONS** (M14c-E remains BLOCKED); M17 Phase 1 **COMPLETE**; M17 Phase 2 **COMPLETE** (smoke-tested against local v0.2 adapter); M17 Phase 3 **COMPLETE_WITH_LIMITATIONS** (typed EvidenceBundle contract enforced, CognitiveContextProvider wired, ShadowModeSession invoked via `propose()`, authority boundaries preserved; deterministic comparison requires correlated decision; live local-model verification not completed); M17 Production bridge **COMPLETE** (ArconLanguageBridge connects Arcon cognitive runtime to LanguageInterface via CognitiveContextProvider, feature flag default OFF; no adapter promoted to production). Ready for M15-A / LLM-0 design work.\
 **Development philosophy:** Beta First, Sophistication Later
 
 ------------------------------------------------------------------------

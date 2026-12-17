@@ -5,7 +5,7 @@
 **Roadmap version:** 2.0\
 **Date:** 16 December 2026\
 **Repository:** `Arcon-new`\
-**Current milestone:** M14c-F **COMPLETE_WITH_LIMITATIONS** (M14c-E remains BLOCKED); M17 Phase 1 **COMPLETE**; M17 Phase 2 **NOT STARTED**. Ready for M15-A / LLM-0 design work.\
+**Current milestone:** M14c-F **COMPLETE_WITH_LIMITATIONS** (M14c-E remains BLOCKED); M17 Phase 1 **COMPLETE**; M17 Phase 2 **COMPLETE** (smoke-tested against local v0.2 adapter); M17 Phase 3 **COMPLETE_WITH_LIMITATIONS** (typed EvidenceBundle contract enforced, CognitiveContextProvider wired, ShadowModeSession invoked via `propose()`, authority boundaries preserved; deterministic comparison requires correlated decision; live local-model verification not completed). Ready for M15-A / LLM-0 design work.\
 **Development philosophy:** Beta First, Sophistication Later
 
 ------------------------------------------------------------------------
@@ -289,7 +289,7 @@ LoRA adapters). Maintain a known-good deployment and rollback path.
 | LLM-2 | Structured tool use and planning | Reliable schema-based tool proposals and multi-step plans |
 | M16 | Grounded language and memory integration | Live context and language linked to Arcon's own evidence |
 | LLM-3 | Evaluation and controlled improvement | Versioned adaptation, regression tests and rollback |
-| M17 | Full language/cognition integration | Phase 1 **COMPLETE** (interface boundary, `src/llm/`, feature flag default OFF); Phase 2 **NOT STARTED** (model wiring + response generation) |
+| M17 | Full language/cognition integration | Phase 1 **COMPLETE** (interface boundary, `src/llm/`, feature flag default OFF); Phase 2 **COMPLETE** (conversational model wiring via NDJSON transport + Python worker, response generation, conversational prompt contract v1, smoke-tested against v0.2 adapter on local GPU); Phase 3 **COMPLETE_WITH_LIMITATIONS** — typed `EvidenceBundle` contract enforced (no `unknown`, no `as never`), `CognitiveContextProvider` added to `LanguageInterface`, `converse()` returns `context_unavailable` when no context available, `ShadowModeSession` imported and invoked via `propose()` with `ModelWorker` as transport, `deterministicAgreement` null when no correlated decision supplied, authority boundaries preserved |
 | M18+ | Voice and multimodal development | Staged speech, vision and richer interaction |
 
 These are dependency milestones, not calendar promises. Each phase
@@ -827,7 +827,7 @@ lexical associations from experience.
 
 ## 16. M17 — Full Arcon language/cognition integration
 
-**Status:** Phase 1 **COMPLETE** — language interface boundary (`src/llm/languageIntegration.ts`, `conversationHistory.ts`, `languageInterface.ts`), feature flag default OFF, bounded conversation history, context serializer reuse, no model connected to live conversation (49 tests passed). Phase 2 **NOT STARTED** — conversational model wiring, response generation, and LLM-2 tool execution engine.
+**Status:** Phase 1 **COMPLETE** — language interface boundary (`src/llm/languageIntegration.ts`, `conversationHistory.ts`, `languageInterface.ts`), feature flag default OFF, bounded conversation history, context serializer reuse, no model connected to live conversation (49 tests passed). Phase 2 **COMPLETE** — `converse` connects through `NdjsonModelTransport.chat()` to the persistent Python model worker (`ml/arcon-slm/inference/model_worker.py`) for real local conversational inference; `createConversationalPrompt` builds the versioned prompt contract (schema v1); response validation gates assistant-message storage; smoke-tested end-to-end against v0.2 adapter on local GPU (~10s load, ~1385MB VRAM, valid NDJSON responses for initialize/health_check/chat/shutdown).
 
 This milestone connects the adapted foundation model, live memory,
 Cognition Engine and specialized engines into a complete conversational
@@ -1124,7 +1124,7 @@ turn provisional limits into permanent requirements without measurement.
 
 ## 24. Current next milestone
 
-**M14c-F --- Integrated cognitive Beta verification: COMPLETE_WITH_LIMITATIONS** (M14c-E remains BLOCKED; `propose_subgoal` marker-only). M17 Phase 1 is **COMPLETE**; M17 Phase 2 is **NOT STARTED**.
+**M14c-F --- Integrated cognitive Beta verification: COMPLETE_WITH_LIMITATIONS** (M14c-E remains BLOCKED; `propose_subgoal` marker-only). M17 Phase 1 is **COMPLETE**; M17 Phase 2 is **COMPLETE** (smoke-tested against local v0.2 adapter); M17 Phase 3 is **COMPLETE_WITH_LIMITATIONS** (typed EvidenceBundle contract, CognitiveContextProvider, ShadowModeSession wiring, authority boundaries preserved).
 
 **Current next milestone: M15-A --- Language architecture and data contracts** (definitions only; no neural training), with **LLM-0 base-model research/selection** prepared in parallel at the design level.
 

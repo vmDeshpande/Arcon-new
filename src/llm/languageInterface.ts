@@ -1,32 +1,42 @@
 // Typed conversational interface for Arcon.
 //
-// M17 Phase 1: the smallest conversational interface compatible with the
-// existing architecture. It accepts human conversation input, maintains a
-// bounded conversation history, exposes the language-integration feature
-// flag, and defines the boundary through which a later phase can request
-// bounded cognitive context.
+// M17 Phase 1: the conversational interface boundary, feature flag default
+// OFF, bounded conversation history, and cognitive-context boundary.
+// M17 Phase 2: when explicitly enabled, `converse` connects through the
+// existing NdjsonModelTransport to the persistent Python model worker for
+// real local conversational inference.
 //
 // Guarantees (authority boundary, docs/ARCON_CORE_PRINCIPLE_v2.md):
 // - Never calls Arcon.observe(): conversational input and cognitive
 //   observation remain distinct operations.
-// - Never calls the Python model worker or NdjsonModelTransport: no model
-//   execution in this phase.
 // - Never mutates WorkingMemory, EpisodicMemory, SemanticMemory, goals, or
 //   any Arcon store. Conversation history is application state only.
 // - Never creates goals or subgoals; propose_subgoal remains marker-only
 //   (M14c-E BLOCKED).
-// - Never overrides DecisionSystem. The model is not connected in this phase.
+// - Never overrides DecisionSystem. The model is a conversational component
+//   only; it does not authorize cognitive actions.
+// - Never submits model outputs as cognitive decisions.
 //
-// The feature flag defaults OFF. When OFF, Arcon's deterministic cognitive
-// runtime operates exactly as before. Invalid configuration degrades safely
-// to disabled instead of breaking Arcon.
+// The feature flag defaults OFF. When OFF, no Python worker starts, no GPU
+// model loads, and no inference request runs. Invalid configuration degrades
+// safely to disabled instead of breaking Arcon.
 
 import { randomUUID } from "node:crypto";
+
+import type { Observation } from "../core/types.js";
+import type { EvidenceBundle, ReasoningResult } from "../cognition/reasoning/types.js";
+import type { Goal } from "../cognition/goals/GoalSystem.js";
+import type { EvaluatedCandidate } from "../cognition/decision/types.js";
 
 import {
   buildCognitiveContext,
   serializeContext,
+  parseProposalText,
+  validateProposal,
+  ShadowModeSession,
   type CognitiveContext,
+  type ModelProposal,
+  type ShadowResult,
 } from "./adapter.js";
 import type { LanguageModelCandidate } from "./languageIntegration.js";
 import {
@@ -41,36 +51,58 @@ import {
   type ConversationRole,
   type ConversationSnapshot,
 } from "./conversationHistory.js";
+import {
+  createConversationalPrompt,
+  type ConversationalPromptOptions,
+} from "./conversationalPrompt.js";
+import {
+  ModelWorker,
+  resolveModelWorkerScript,
+  resolveModelWorkerPythonPath,
+  resolveAdapterPath,
+} from "./modelWorker.js";
 
 export interface ConversationRequest {
   conversationId: string;
   message: string;
 }
 
+export type ConversationStatus =
+  | "ok"
+  | "incomplete"
+  | "error"
+  | "disabled"
+  | "context_unavailable"
+  | "model_unavailable"
+  | "model_loading"
+  | "timeout"
+  | "worker_failure"
+  | "invalid_response"
+  | "truncated_generation"
+  | "invalid_configuration";
+
 export interface ConversationResponse {
   conversationId: string;
   messageId: string;
   role: "assistant";
   content: string;
-  status: "ok" | "incomplete" | "error" | "disabled";
+  status: ConversationStatus;
   languageIntegrationEnabled: boolean;
   model: LanguageModelCandidate;
   limitations: string[];
   error?: string;
+  finishReason?: string;
+  generationDurationMs?: number;
+  promptTokens?: number;
+  outputTokens?: number;
 }
 
 export interface CognitiveContextRequest {
-  observation: {
-    id: string;
-    modality: string;
-    timestamp: number;
-    features: number[];
-    source: string;
-  };
-  bundle?: unknown;
-  reasoningResults?: readonly unknown[];
-  goals?: readonly unknown[];
-  evaluatedCandidates?: readonly unknown[];
+  observation?: Observation;
+  bundle?: EvidenceBundle | null;
+  reasoningResults?: readonly ReasoningResult[];
+  goals?: readonly Goal[];
+  evaluatedCandidates?: readonly EvaluatedCandidate[];
 }
 
 export interface CognitiveContextResponseOk {
@@ -85,6 +117,14 @@ export interface CognitiveContextResponseError {
 }
 
 export type CognitiveContextResponse = CognitiveContextResponseOk | CognitiveContextResponseError;
+
+/** Read-only cognitive context provider: supplies genuine cognitive evidence
+ * and reasoning results without triggering Arcon.observe() or mutating state. */
+export type CognitiveContextProvider = () => Promise<{
+  observation: Observation;
+  bundle: EvidenceBundle | null;
+  reasoningResults: readonly ReasoningResult[];
+} | null>;
 
 const MAX_LIMITATIONS = 20;
 
@@ -106,16 +146,32 @@ function conversationAcknowledgment(enabled: boolean, model: LanguageModelCandid
   if (!enabled) {
     return "Language integration is disabled. Your message was recorded in conversation history. No model was consulted and no cognitive state was modified.";
   }
-  return `Language integration is enabled for model '${model}' but response generation is not yet implemented in Phase 1. Your message was recorded in conversation history; no model was consulted and no cognitive state was modified.`;
+  return `Language integration is enabled for model '${model}'. Your message was recorded in conversation history; no cognitive state was modified.`;
 }
 
 export class LanguageInterface {
   private readonly config: LanguageIntegrationConfig;
   private readonly history: ConversationHistory;
   private readonly configError: string | null;
+  private readonly cognitiveContextProvider: CognitiveContextProvider | null;
+  private modelWorker: ModelWorker | null = null;
+  private shadowSession: ShadowModeSession | null = null;
+  private repoRoot: string;
 
-  constructor(opts?: { config?: Partial<LanguageIntegrationConfig> | null; history?: ConversationHistory | null }) {
+  constructor(opts?: {
+    config?: Partial<LanguageIntegrationConfig> | null;
+    history?: ConversationHistory | null;
+    repoRoot?: string;
+    /** Injected worker for testing; when omitted the worker is created lazily. */
+    worker?: ModelWorker | null;
+    /** Optional read-only cognitive context provider. Supplies genuine
+     * EvidenceBundle + ReasoningResult without calling Arcon.observe(). */
+    cognitiveContextProvider?: CognitiveContextProvider | null;
+  }) {
     this.history = opts?.history ?? new ConversationHistory();
+    this.repoRoot = opts?.repoRoot ?? process.cwd();
+    this.modelWorker = opts?.worker ?? null;
+    this.cognitiveContextProvider = opts?.cognitiveContextProvider ?? null;
     let resolved: LanguageIntegrationConfig;
     let error: string | null = null;
     try {
@@ -152,8 +208,28 @@ export class LanguageInterface {
     return this.history.listConversations();
   }
 
-  /** Process a human conversation request. Never mutates cognitive state. */
-  converse(request: ConversationRequest): ConversationResponse {
+  /** Worker status diagnostics (read-only; no side effects). */
+  getWorkerStatus() {
+    if (!this.modelWorker) {
+      return { state: "idle" as const, running: false, loaded: false, model: this.config.model, loadError: null };
+    }
+    return this.modelWorker.getStatus();
+  }
+
+  /**
+   * Process a human conversation request. Never mutates cognitive state.
+   *
+   * Transaction policy:
+   * 1. The user message is recorded in bounded conversation history first.
+   * 2. When the feature flag is enabled, a conversational prompt is assembled
+   *    from the identity contract + history + current message and sent to the
+   *    persistent Python model worker through NdjsonModelTransport.
+   * 3. The assistant message is appended only after successful response
+   *    validation. Failed or incomplete generations are not stored as
+   *    successful assistant messages.
+   * 4. Never calls Arcon.observe(); never writes to any Arcon store.
+   */
+  async converse(request: ConversationRequest): Promise<ConversationResponse> {
     const limitations: string[] = [];
 
     if (
@@ -198,7 +274,7 @@ export class LanguageInterface {
     const userMessageId = added.message?.id ?? randomUUID();
 
     // Feature flag default OFF: when disabled, no model is consulted and no
-    // cognitive context is assembled. Deterministic Arcon is unaffected.
+    // inference runs. Deterministic Arcon is unaffected.
     if (!this.isEnabled()) {
       if (this.configError !== null) {
         addLimitation(limitations, `Language integration disabled due to configuration error: ${this.configError}`);
@@ -216,20 +292,284 @@ export class LanguageInterface {
       };
     }
 
-    // Phase 1: language integration is enabled but response generation and
-    // model execution are intentionally not connected. No model worker or
-    // transport is invoked; no cognitive proposal is generated.
-    addLimitation(limitations, "response_generation_not_implemented_phase_1");
-    return {
-      conversationId: request.conversationId,
-      messageId: userMessageId,
-      role: "assistant",
-      content: conversationAcknowledgment(true, this.config.model),
-      status: "incomplete",
-      languageIntegrationEnabled: true,
+    // Invalid configuration (caught at construction) degrades safely.
+    if (this.configError !== null) {
+      addLimitation(limitations, `Language integration disabled due to configuration error: ${this.configError}`);
+      return {
+        conversationId: request.conversationId,
+        messageId: userMessageId,
+        role: "assistant",
+        content: "Language integration is enabled but the configuration is invalid. No model was consulted.",
+        status: "invalid_configuration",
+        languageIntegrationEnabled: this.config.enabled,
+        model: this.config.model,
+        limitations,
+        error: this.configError,
+      };
+    }
+
+    // Phase 2: connect through the persistent Python model worker.
+    // Lazily create and start the worker on first inference request.
+    try {
+      const worker = await this.ensureModelWorker();
+
+      // Assemble the conversational prompt from the identity contract,
+      // bounded conversation history, and the current user message. When
+      // enabled, fetch live cognitive context first so the model response is
+      // grounded in real cognitive state rather than invention.
+      const history = this.history.getHistory(request.conversationId);
+      let cognitiveContextAvailable = false;
+      let cognitiveContextSerialized: string | null = null;
+      if (this.isEnabled()) {
+        if (!this.cognitiveContextProvider) {
+          return {
+            conversationId: request.conversationId,
+            messageId: userMessageId,
+            role: "assistant",
+            content: "Language integration is enabled but no cognitive context provider is configured. Real cognitive evidence is required before the model can be consulted.",
+            status: "context_unavailable",
+            languageIntegrationEnabled: this.config.enabled,
+            model: this.config.model,
+            limitations: ["cognitive_context_unavailable: no provider configured"],
+          };
+        }
+        let cognitive: { observation: Observation; bundle: EvidenceBundle | null; reasoningResults: readonly ReasoningResult[] } | null = null;
+        try {
+          cognitive = await this.cognitiveContextProvider();
+        } catch {
+          // Provider failure: context is unavailable, do not fabricate.
+        }
+        if (cognitive) {
+          const ctx = this.requestCognitiveContext({
+            observation: cognitive.observation,
+            bundle: cognitive.bundle,
+            reasoningResults: cognitive.reasoningResults,
+          });
+          if (ctx.ok) {
+            cognitiveContextAvailable = true;
+            cognitiveContextSerialized = ctx.serialized;
+          }
+        }
+        if (!cognitiveContextAvailable) {
+          return {
+            conversationId: request.conversationId,
+            messageId: userMessageId,
+            role: "assistant",
+            content: "Cognitive context is unavailable. Real cognitive evidence is required before the model can be consulted.",
+            status: "context_unavailable",
+            languageIntegrationEnabled: this.config.enabled,
+            model: this.config.model,
+            limitations: ["cognitive_context_unavailable: provider returned no context"],
+          };
+        }
+      }
+      const prompt = createConversationalPrompt(request.message, history, {
+        model: this.config.model,
+        cognitiveContextAvailable,
+        cognitiveContext: cognitiveContextSerialized,
+        maxHistoryTurns: 10,
+      });
+
+      // Run inference through the transport. The worker serializes requests,
+      // so concurrent calls are safely queued.
+      const result = await worker.chat(prompt.prompt);
+
+      // Response validation: empty output is invalid.
+      if (result.text.length === 0) {
+        addLimitation(limitations, "Model returned an empty response.");
+        return {
+          conversationId: request.conversationId,
+          messageId: userMessageId,
+          role: "assistant",
+          content: "I received an empty response from the model. Please try again.",
+          status: "invalid_response",
+          languageIntegrationEnabled: this.config.enabled,
+          model: this.config.model,
+          limitations,
+          error: "empty_output",
+          finishReason: result.finishReason,
+          generationDurationMs: result.generationDurationMs,
+          promptTokens: result.promptTokens,
+          outputTokens: result.outputTokens,
+        };
+      }
+
+      // Truncated generation (hit the token cap) is not clean termination.
+      if (result.finishReason === "hit_max_new_tokens") {
+        addLimitation(limitations, "Generation reached the token limit; output is incomplete.");
+        return {
+          conversationId: request.conversationId,
+          messageId: userMessageId,
+          role: "assistant",
+          content: result.text,
+          status: "truncated_generation",
+          languageIntegrationEnabled: this.config.enabled,
+          model: this.config.model,
+          limitations,
+          finishReason: result.finishReason,
+          generationDurationMs: result.generationDurationMs,
+          promptTokens: result.promptTokens,
+          outputTokens: result.outputTokens,
+        };
+      }
+
+      // Successful generation: append the assistant message to history only
+      // after validation passes.
+      const assistantAdded = this.history.addMessage(
+        request.conversationId,
+        "assistant",
+        result.text,
+      );
+      if (assistantAdded.reason === "invalid_message") {
+        addLimitation(limitations, "Assistant response was not recorded: invalid message.");
+      }
+
+      return {
+        conversationId: request.conversationId,
+        messageId: userMessageId,
+        role: "assistant",
+        content: result.text,
+        status: "ok",
+        languageIntegrationEnabled: this.config.enabled,
+        model: this.config.model,
+        limitations,
+        finishReason: result.finishReason,
+        generationDurationMs: result.generationDurationMs,
+        promptTokens: result.promptTokens,
+        outputTokens: result.outputTokens,
+      };
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      const lower = message.toLowerCase();
+
+      let status: ConversationStatus = "worker_failure";
+      let content: string;
+      if (lower.includes("timeout")) {
+        status = "timeout";
+        content = "The model took too long to respond. Please try again.";
+      } else if (lower.includes("not loaded") || lower.includes("not started") || lower.includes("model not available")) {
+        status = "model_unavailable";
+        content = "The model is not available. Please try again later.";
+      } else if (lower.includes("spawn failed") || lower.includes("exited") || lower.includes("worker")) {
+        status = "worker_failure";
+        content = "The model worker failed. Please try again later.";
+      } else if (lower.includes("initialize failed") || lower.includes("load")) {
+        status = "model_unavailable";
+        content = "The model could not be loaded. Please try again later.";
+      } else {
+        content = "I could not generate a response at this time. Please try again.";
+      }
+
+      addLimitation(limitations, `inference_error: ${message}`);
+      return {
+        conversationId: request.conversationId,
+        messageId: userMessageId,
+        role: "assistant",
+        content,
+        status,
+        languageIntegrationEnabled: this.config.enabled,
+        model: this.config.model,
+        limitations,
+        error: status,
+      };
+    }
+  }
+
+  /** Lazily create, start, and load the model worker. One worker per instance. */
+  private async ensureModelWorker(): Promise<ModelWorker> {
+    // Allow injection (e.g. for testing) without spawning a real worker.
+    if (this.modelWorker) {
+      return this.modelWorker;
+    }
+
+    const adapterPath = resolveAdapterPath(this.repoRoot, this.config.model);
+    const scriptPath = resolveModelWorkerScript(this.repoRoot);
+    const pythonPath = resolveModelWorkerPythonPath(this.repoRoot);
+
+    this.modelWorker = new ModelWorker({
+      pythonPath: process.env.ARCON_PYTHON_PATH ?? pythonPath,
+      scriptPath,
+      adapterPath,
       model: this.config.model,
-      limitations,
-    };
+      timeoutMs: 120_000,
+      maxNewTokens: 256,
+      logger: (msg) => console.error(msg),
+    });
+
+    return this.modelWorker;
+  }
+
+  /**
+   * Gracefully shut down the model worker. Idempotent. Called by the
+   * application on shutdown to avoid orphaned Python processes.
+   */
+  async shutdown(): Promise<void> {
+    if (this.modelWorker) {
+      await this.modelWorker.shutdown();
+      this.modelWorker = null;
+    }
+  }
+
+  /**
+   * Request a structured cognitive proposal from the model worker (shadow mode).
+   * Builds a bounded cognitive context from the supplied request, sends a
+   * `propose` message to the worker, and strictly validates the returned
+   * proposal against the context. Proposals are never executed by
+   * DecisionSystem — this is a read-only shadow path for analysis.
+   * Returns an error (never a fabricated proposal) when validation fails.
+   */
+  async propose(request: CognitiveContextRequest): Promise<{
+    ok: boolean;
+    proposal: ModelProposal | null;
+    reason?: string;
+    parsed?: "direct" | "extracted" | "failed";
+    rawText?: string;
+    latencyMs?: number;
+    deterministicAgreement?: boolean | null;
+  }> {
+    if (!this.isEnabled()) {
+      return { ok: false, proposal: null, reason: "language_integration_disabled" };
+    }
+
+    const ctx = this.requestCognitiveContext(request);
+    if (!ctx.ok) {
+      return { ok: false, proposal: null, reason: ctx.reason };
+    }
+
+    try {
+      const worker = await this.ensureModelWorker();
+      if (!this.shadowSession) {
+        this.shadowSession = new ShadowModeSession({ enabled: true, transport: worker });
+      }
+      const result = await this.shadowSession.propose(ctx.context, null);
+      switch (result.status) {
+        case "disabled":
+          return { ok: false, proposal: null, reason: "shadow_mode_disabled" };
+        case "transport_error":
+          return {
+            ok: false,
+            proposal: null,
+            reason: result.reason ?? "transport_error",
+          };
+        case "rejected":
+          return {
+            ok: false,
+            proposal: null,
+            reason: result.reason ?? "proposal_rejected",
+            ...(result.latencyMs !== undefined ? { latencyMs: result.latencyMs } : {}),
+          };
+        case "accepted":
+          return {
+            ok: true,
+            proposal: result.proposal,
+            ...(result.latencyMs !== undefined ? { latencyMs: result.latencyMs } : {}),
+            deterministicAgreement: result.agreesWithDeterministic,
+          };
+      }
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      return { ok: false, proposal: null, reason: message };
+    }
   }
 
   /**
@@ -258,19 +598,18 @@ export class LanguageInterface {
     }
 
     try {
-      const context = buildCognitiveContext({
-        observation: {
-          id: input.observation.id,
-          modality: input.observation.modality,
-          timestamp: input.observation.timestamp,
-          features: input.observation.features,
-          source: input.observation.source,
-        },
-        bundle: input.bundle as never,
-        reasoningResults: input.reasoningResults as never,
-        goals: input.goals as never,
-        evaluatedCandidates: input.evaluatedCandidates as never,
-      });
+      const buildInput: {
+        observation: Observation;
+        bundle?: EvidenceBundle | null;
+        reasoningResults?: readonly ReasoningResult[];
+        goals?: readonly Goal[];
+        evaluatedCandidates?: readonly EvaluatedCandidate[];
+      } = { observation: input.observation };
+      if (input.bundle !== undefined) buildInput.bundle = input.bundle;
+      if (input.reasoningResults !== undefined) buildInput.reasoningResults = input.reasoningResults;
+      if (input.goals !== undefined) buildInput.goals = input.goals;
+      if (input.evaluatedCandidates !== undefined) buildInput.evaluatedCandidates = input.evaluatedCandidates;
+      const context = buildCognitiveContext(buildInput);
       return {
         ok: true,
         context,
@@ -290,3 +629,4 @@ export type { ConversationRole, ConversationMessage, ConversationSnapshot, AddMe
 
 export type { LanguageModelCandidate } from "./languageIntegration.js";
 export { resolveLanguageIntegrationConfig } from "./languageIntegration.js";
+export type { ModelProposal };

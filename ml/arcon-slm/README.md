@@ -41,6 +41,34 @@ runtime remains authoritative; everything here is shadow-mode only and
   - `outputs/arcon-identity-pilot-v0.4/selected/` (v0.4) — verdict NO_MEANINGFUL_IMPROVEMENT; not promoted.
   Do not merge adapters into base.
 
+## Live inference (M17 Phase 2)
+
+The model worker (`inference/model_worker.py`) is a persistent NDJSON subprocess
+that TypeScript connects to via `src/llm/transport.ts` (`NdjsonModelTransport`)
+and `src/llm/languageInterface.ts` (`LanguageInterface.converse()`).
+
+**Protocol v1 NDJSON:** one JSON object per line on stdin/stdout. stderr carries
+diagnostics only. Message types: `initialize`, `health_check`, `propose`,
+`chat`, `shutdown`.
+
+**`chat` handler:** sends a plain-text conversational prompt to the model.
+Returns `text`, `latencyMs`, `promptTokens`, `outputTokens`, and
+`finishReason` (`"stop"` or `"hit_max_new_tokens"`). The TypeScript side
+gates assistant-message storage on successful validation: empty output →
+`invalid_response`, token-cap hit → `truncated_generation` (assistant not
+stored), timeout → `timeout`, worker failure → `worker_failure`.
+
+**Feature flag:** default OFF. `converse()` only calls the worker when
+`LanguageIntegrationConfig.enabled === true`. When OFF, no Python worker
+starts, no model loads, and no inference runs.
+
+**Smoke test (2026-12-17):** v0.2 adapter loaded on local GPU (~10s,
+~1385MB VRAM). `initialize` → `status: initialized`, `health_check` →
+`status: ok`, `chat` → valid Arcon-aligned response with token counts and
+finish reason, `shutdown` → `status: shutting_down`. A `NameError` bug in
+the `chat` handler (`max_new_tokens` → `max_new`) was found and fixed
+during smoke testing.
+
 ## Commands (Windows, from repo root)
 
 ```

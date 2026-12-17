@@ -93,7 +93,9 @@ def generate(user_text, max_new_tokens):
                              eos_token_id=[IM_END_ID, EOS_ID], pad_token_id=EOS_ID)
     new_ids = out[0][inputs["input_ids"].shape[1]:]
     text = tok.decode(new_ids, skip_special_tokens=True).strip()
-    return text, int((time.time() - t0) * 1000)
+    prompt_tokens = int(inputs["input_ids"].shape[1])
+    output_tokens = int(new_ids.shape[0])
+    return text, int((time.time() - t0) * 1000), prompt_tokens, output_tokens
 
 
 def handle(req):
@@ -125,8 +127,13 @@ def handle(req):
                 respond(req_id, msg_type, False, None, "maxNewTokens must be an int in [1, 512]")
                 return True
             user = PROPOSAL_INSTRUCTION + json.dumps(ctx, separators=(",", ":"))
-            text, latency = generate(user, max_new)
-            respond(req_id, msg_type, True, {"text": text, "latencyMs": latency})
+            text, latency, prompt_tokens, output_tokens = generate(user, max_new)
+            respond(req_id, msg_type, True, {
+                "text": text,
+                "latencyMs": latency,
+                "promptTokens": prompt_tokens,
+                "outputTokens": output_tokens,
+            })
         elif msg_type == "chat":
             if _state["model"] is None:
                 respond(req_id, msg_type, False, None, "model not loaded; send initialize first")
@@ -139,8 +146,18 @@ def handle(req):
             if not isinstance(max_new, int) or not (1 <= max_new <= 512):
                 respond(req_id, msg_type, False, None, "maxNewTokens must be an int in [1, 512]")
                 return True
-            text, latency = generate(prompt, max_new)
-            respond(req_id, msg_type, True, {"text": text, "latencyMs": latency})
+            text, latency, prompt_tokens, output_tokens = generate(prompt, max_new)
+            # Detect likely truncation: output_tokens == max_new_tokens means
+            # the generation cap was reached (incomplete unless the last token
+            # is a terminator, which we cannot see after skip_special_tokens).
+            finish_reason = "hit_max_new_tokens" if output_tokens >= max_new else "stop"
+            respond(req_id, msg_type, True, {
+                "text": text,
+                "latencyMs": latency,
+                "promptTokens": prompt_tokens,
+                "outputTokens": output_tokens,
+                "finishReason": finish_reason,
+            })
         elif msg_type == "shutdown":
             respond(req_id, msg_type, True, {"status": "shutting_down"})
             return False

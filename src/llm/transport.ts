@@ -27,7 +27,14 @@ interface WorkerResponse {
   type: string;
   timestamp: number;
   success: boolean;
-  payload?: { text?: string; latencyMs?: number; status?: string } | null;
+  payload?: {
+    text?: string;
+    latencyMs?: number;
+    status?: string;
+    finishReason?: string;
+    promptTokens?: number;
+    outputTokens?: number;
+  } | null;
   error?: string | null;
 }
 
@@ -131,6 +138,31 @@ export class NdjsonModelTransport implements ProposalTransport {
       const text = resp.payload?.text;
       if (typeof text !== "string") throw new Error("model worker response missing payload.text");
       return { text, latencyMs: resp.payload?.latencyMs ?? Date.now() - started };
+    });
+  }
+
+  /** Send a plain-text conversational prompt to the worker's `chat` handler. */
+  async chat(prompt: string, maxNewTokens?: number): Promise<{ text: string; latencyMs?: number; finishReason?: string; promptTokens?: number; outputTokens?: number }> {
+    return this.serialized(async () => {
+      if (typeof prompt !== "string" || prompt.length === 0) {
+        throw new Error("chat prompt must be a non-empty string");
+      }
+      const byteLen = Buffer.byteLength(prompt, "utf8");
+      if (byteLen > this.maxRequestBytes) {
+        throw new Error(`chat prompt exceeds max request size (${this.maxRequestBytes} bytes)`);
+      }
+      const started = Date.now();
+      const resp = await this.request("chat", { prompt, maxNewTokens: maxNewTokens ?? this.maxNewTokens });
+      if (!resp.success) throw new Error(`model worker chat failed: ${resp.error ?? "unknown error"}`);
+      const text = resp.payload?.text;
+      if (typeof text !== "string") throw new Error("model worker response missing payload.text");
+      return {
+        text,
+        latencyMs: resp.payload?.latencyMs ?? Date.now() - started,
+        finishReason: resp.payload?.finishReason ?? undefined,
+        promptTokens: resp.payload?.promptTokens ?? undefined,
+        outputTokens: resp.payload?.outputTokens ?? undefined,
+      };
     });
   }
 

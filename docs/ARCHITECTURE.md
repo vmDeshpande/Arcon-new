@@ -24,8 +24,10 @@ necessarily pretrained-weight independent. Three layers:
   presentation, instruction interpretation, structured plan/tool proposals,
   explanations from cognitive results. It may propose; it does not override
   the Cognition Engine and is not the sole authority. M17 Phase 1 (interface
-  boundary) is complete; Phase 2 (model wiring/response generation) is not
-  started.
+  boundary), Phase 2 (model wiring/response generation), and Phase 3
+  (**COMPLETE_WITH_LIMITATIONS**: typed EvidenceBundle contract enforced,
+  CognitiveContextProvider wired, ShadowModeSession invoked via `propose()`,
+  authority boundaries preserved) are complete.
 - **Cognition Engine (implemented through M14c-F):** evidence validation,
   reasoning control, uncertainty, goals, decisions, outcome evaluation,
   learning governance. M14c-A–F integrated end to end through
@@ -44,7 +46,7 @@ previous from-scratch-only / no-pretrained-weights rule is superseded;
 historical milestone sections below that say "no LLM" describe those
 milestones as delivered and remain accurate for the current runtime.
 
-Current implementation status: M1–M13, M14a–M14c-F complete (M14c-E subgoal creation BLOCKED/marker-only); M17 Phase 1 language interface boundary complete; M17 Phase 2 not started.
+Current implementation status: M1–M13, M14a–M14c-F complete (M14c-E subgoal creation BLOCKED/marker-only); M17 Phase 1 language interface boundary complete; M17 Phase 2 complete (model wiring, response generation, live cognitive context integration); M17 Phase 3 **COMPLETE_WITH_LIMITATIONS** (typed EvidenceBundle contract, CognitiveContextProvider, ShadowModeSession wiring, authority boundaries preserved).
 
 ## Implemented system
 

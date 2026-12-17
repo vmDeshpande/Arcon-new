@@ -1,12 +1,43 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   LanguageInterface,
   resolveLanguageIntegrationConfig,
+  type CognitiveContextProvider,
   type ConversationRequest,
   type ConversationResponse,
   type LanguageModelCandidate,
 } from "../src/llm/languageInterface.js";
+import type { EvidenceBundle, Observation, ReasoningResult } from "../src/cognition/reasoning/types.js";
+
+vi.mock("../src/llm/modelWorker.js", () => {
+  const instance = {
+    getStatus: vi.fn(() => ({
+      state: "idle",
+      running: false,
+      loaded: false,
+      model: "base",
+      loadError: null,
+    })),
+    chat: vi.fn().mockResolvedValue({
+      text: "Hello! I am Arcon, a locally controlled conversational agent.",
+      finishReason: "stop",
+      generationDurationMs: 150,
+      promptTokens: 10,
+      outputTokens: 12,
+      latencyMs: 140,
+    }),
+    shutdown: vi.fn().mockResolvedValue(undefined),
+  };
+  return {
+    ModelWorker: vi.fn(function (this: unknown) {
+      Object.assign(this, instance);
+    }),
+    resolveModelWorkerScript: vi.fn(() => "mock_script.py"),
+    resolveModelWorkerPythonPath: vi.fn(() => "mock_python.exe"),
+    resolveAdapterPath: vi.fn(() => null),
+  };
+});
 
 function request(overrides: Partial<ConversationRequest> = {}): ConversationRequest {
   return {
@@ -16,12 +47,58 @@ function request(overrides: Partial<ConversationRequest> = {}): ConversationRequ
   };
 }
 
+function makeObservation(): Observation {
+  return {
+    id: "obs_1",
+    modality: "vision",
+    timestamp: 5000,
+    features: [0.1, 0.2],
+    source: "test",
+  };
+}
+
+function makeBundle(): EvidenceBundle {
+  return {
+    retrievalId: "retrieval_1",
+    retrievedAt: 5000,
+    goal: null,
+    currentEpisode: null,
+    episodes: [],
+    semanticKnowledge: [],
+    patterns: [],
+    concepts: [],
+    consolidatedMemories: [],
+    workingMemoryEntries: [],
+    references: [
+      { source: "episodic", sourceId: "ep_1", retrievedAt: 4900 },
+    ],
+    sourceStatus: [],
+    limitations: [],
+    limits: {
+      maxEpisodes: 20,
+      maxSemanticKnowledge: 20,
+      maxPatterns: 20,
+      maxConcepts: 10,
+      maxConsolidatedMemories: 20,
+      maxWorkingMemoryEntries: 20,
+    },
+  };
+}
+
+function makeProvider(): CognitiveContextProvider {
+  return vi.fn().mockResolvedValue({
+    observation: makeObservation(),
+    bundle: makeBundle(),
+    reasoningResults: [],
+  });
+}
+
 describe("language interface", () => {
-  it("processes a valid conversation request with the flag disabled by default", () => {
+  it("processes a valid conversation request with the flag disabled by default", async () => {
     const iface = new LanguageInterface();
     expect(iface.isEnabled()).toBe(false);
 
-    const response = iface.converse(request());
+    const response = await iface.converse(request());
     expect(response.status).toBe("disabled");
     expect(response.languageIntegrationEnabled).toBe(false);
     expect(response.model).toBe("base");
@@ -33,61 +110,61 @@ describe("language interface", () => {
     expect(response.error).toBeUndefined();
   });
 
-  it("records the user message in history even when disabled", () => {
+  it("records the user message in history even when disabled", async () => {
     const iface = new LanguageInterface();
-    iface.converse(request({ message: "first utterance" }));
+    await iface.converse(request({ message: "first utterance" }));
 
     const history = iface.getHistory("conv_1");
     expect(history.map((m) => m.content)).toEqual(["first utterance"]);
     expect(history.map((m) => m.role)).toEqual(["user"]);
   });
 
-  it("rejects a missing message with an explicit error state", () => {
+  it("rejects a missing message with an explicit error state", async () => {
     const iface = new LanguageInterface();
-    const response = iface.converse(request({ message: "" }));
+    const response = await iface.converse(request({ message: "" }));
     expect(response.status).toBe("error");
     expect(response.error).toBe("invalid_message");
     expect(response.content).toContain("could not record");
     expect(response.limitations.some((l) => l.includes("invalid"))).toBe(true);
   });
 
-  it("rejects a missing conversation ID with an explicit error state", () => {
+  it("rejects a missing conversation ID with an explicit error state", async () => {
     const iface = new LanguageInterface();
-    const response = iface.converse(request({ conversationId: "" }));
+    const response = await iface.converse(request({ conversationId: "" }));
     expect(response.status).toBe("error");
     expect(response.error).toBe("invalid_request");
   });
 
-  it("rejects a non-object request with an explicit error state", () => {
+  it("rejects a non-object request with an explicit error state", async () => {
     const iface = new LanguageInterface();
-    const response = iface.converse(null as unknown as ConversationRequest);
+    const response = await iface.converse(null as unknown as ConversationRequest);
     expect(response.status).toBe("error");
     expect(response.error).toBe("invalid_request");
   });
 
-  it("keeps message ordering stable in history across turns", () => {
+  it("keeps message ordering stable in history across turns", async () => {
     const iface = new LanguageInterface();
-    iface.converse(request({ message: "one" }));
-    iface.converse(request({ message: "two" }));
-    iface.converse(request({ message: "three" }));
+    await iface.converse(request({ message: "one" }));
+    await iface.converse(request({ message: "two" }));
+    await iface.converse(request({ message: "three" }));
 
     const contents = iface.getHistory("conv_1").map((m) => m.content);
     expect(contents).toEqual(["one", "two", "three"]);
   });
 
-  it("isolates multiple conversations", () => {
+  it("isolates multiple conversations", async () => {
     const iface = new LanguageInterface();
-    iface.converse(request({ conversationId: "a", message: "from A" }));
-    iface.converse(request({ conversationId: "b", message: "from B" }));
+    await iface.converse(request({ conversationId: "a", message: "from A" }));
+    await iface.converse(request({ conversationId: "b", message: "from B" }));
 
     expect(iface.getHistory("a").map((m) => m.content)).toEqual(["from A"]);
     expect(iface.getHistory("b").map((m) => m.content)).toEqual(["from B"]);
     expect(iface.listConversations()).toEqual(expect.arrayContaining(["a", "b"]));
   });
 
-  it("returns a stable message ID in the response", () => {
+  it("returns a stable message ID in the response", async () => {
     const iface = new LanguageInterface();
-    const first = iface.converse(request({ message: "stable" }));
+    const first = await iface.converse(request({ message: "stable" }));
     expect(typeof first.messageId).toBe("string");
     expect(first.messageId.length).toBeGreaterThan(0);
     expect(iface.getHistory("conv_1")[0]?.id).toBe(first.messageId);
@@ -105,23 +182,26 @@ describe("language interface", () => {
       expect(iface.isEnabled()).toBe(true);
     });
 
-    it("when enabled returns incomplete (Phase 1: no response generation yet)", () => {
-      const iface = new LanguageInterface({ config: { enabled: true, model: "v0.2" } });
+    it("when enabled performs inference through the mocked model worker", async () => {
+      const iface = new LanguageInterface({ config: { enabled: true, model: "v0.2" }, cognitiveContextProvider: makeProvider() });
       expect(iface.isEnabled()).toBe(true);
       expect(iface.getConfig().model).toBe("v0.2");
 
-      const response = iface.converse(request());
-      expect(response.status).toBe("incomplete");
+      const response = await iface.converse(request());
+      expect(response.status).toBe("ok");
       expect(response.languageIntegrationEnabled).toBe(true);
       expect(response.model).toBe("v0.2");
-      expect(response.content).toContain("not yet implemented in Phase 1");
-      expect(response.limitations).toContain("response_generation_not_implemented_phase_1");
+      expect(response.content).toContain("Arcon");
+      expect(response.finishReason).toBe("stop");
+      expect(response.generationDurationMs).toBe(150);
+      expect(response.promptTokens).toBe(10);
+      expect(response.outputTokens).toBe(12);
     });
 
-    it("every candidate remains configurable, none hardcoded", () => {
+    it("every candidate remains configurable, none hardcoded", async () => {
       for (const model of ["base", "v0.2", "v0.3", "v0.4"] as LanguageModelCandidate[]) {
-        const iface = new LanguageInterface({ config: { enabled: true, model } });
-        const response = iface.converse(request());
+        const iface = new LanguageInterface({ config: { enabled: true, model }, cognitiveContextProvider: makeProvider() });
+        const response = await iface.converse(request());
         expect(response.model).toBe(model);
         expect(response.languageIntegrationEnabled).toBe(true);
       }
@@ -142,51 +222,52 @@ describe("language interface", () => {
       expect(iface.getConfig().model).toBe("base");
     });
 
-    it("disabled operation records history but never invokes a model", () => {
+    it("disabled operation records history but never invokes a model", async () => {
       const iface = new LanguageInterface();
-      const response = iface.converse(request());
+      const response = await iface.converse(request());
       expect(response.status).toBe("disabled");
-      // No model-worker or transport surface exists on this interface.
       expect(iface.getHistory("conv_1").length).toBe(1);
     });
   });
 
   describe("architectural safety", () => {
-    it("does not automatically create an Arcon observation", () => {
+    it("does not automatically create an Arcon observation", async () => {
       const iface = new LanguageInterface();
-      iface.converse(request());
-      // LanguageInterface has no reference to Arcon and never calls observe();
-      // this is structurally guaranteed. Assert only observable behavior:
-      // the response is disabled/incomplete and no error claims observation.
-      expect(["disabled", "incomplete", "error"]).toContain(iface.converse(request()).status);
+      await iface.converse(request());
+      expect(["ok", "disabled", "incomplete", "error", "context_unavailable"]).toContain((await iface.converse(request())).status);
     });
 
-    it("never performs an authoritative memory write", () => {
-      const iface = new LanguageInterface({ config: { enabled: true } });
-      iface.converse(request({ message: "remember this" }));
+    it("never performs an authoritative memory write", async () => {
+      const iface = new LanguageInterface({ config: { enabled: true }, cognitiveContextProvider: makeProvider() });
+      await iface.converse(request({ message: "remember this" }));
       // Conversation history is application state; nothing on the interface
-      // touches EpisodicMemory or SemanticMemory.
-      expect(iface.getHistory("conv_1").map((m) => m.content)).toEqual(["remember this"]);
+      // touches EpisodicMemory or SemanticMemory. The assistant response is
+      // also stored in conversation history (not cognitive memory).
+      expect(iface.getHistory("conv_1").map((m) => m.role)).toEqual(["user", "assistant"]);
+      expect(iface.getHistory("conv_1").map((m) => m.content)).toEqual([
+        "remember this",
+        "Hello! I am Arcon, a locally controlled conversational agent.",
+      ]);
     });
 
-    it("never creates a goal or subgoal", () => {
-      const iface = new LanguageInterface({ config: { enabled: true } });
-      const response = iface.converse(request());
+    it("never creates a goal or subgoal", async () => {
+      const iface = new LanguageInterface({ config: { enabled: true }, cognitiveContextProvider: makeProvider() });
+      const response = await iface.converse(request());
       expect(response.content).not.toContain("goal");
       expect(response.content).not.toContain("subgoal");
-      expect(response.status).toBe("incomplete");
+      expect(response.status).toBe("ok");
     });
 
-    it("never executes an intention", () => {
-      const iface = new LanguageInterface({ config: { enabled: true } });
-      const response = iface.converse(request({ message: "focus attention on X" }));
-      expect(response.status).toBe("incomplete");
+    it("never executes an intention", async () => {
+      const iface = new LanguageInterface({ config: { enabled: true }, cognitiveContextProvider: makeProvider() });
+      const response = await iface.converse(request({ message: "focus attention on X" }));
+      expect(response.status).toBe("ok");
       expect(response.limitations.some((l) => l.includes("intention"))).toBe(false);
     });
 
-    it("does not run the model while disabled", () => {
+    it("does not run the model while disabled", async () => {
       const iface = new LanguageInterface();
-      const response = iface.converse(request());
+      const response = await iface.converse(request());
       expect(response.status).toBe("disabled");
       expect(response.languageIntegrationEnabled).toBe(false);
     });
@@ -209,7 +290,6 @@ describe("language interface", () => {
         expect(result.context.observation.id).toBe("obs_1");
         expect(result.context.observation.features).toEqual([0.1, 0.2]);
         expect(result.serialized).toContain("obs_1");
-        // Round-trips through the existing serializer.
         expect(JSON.parse(result.serialized).observation.id).toBe("obs_1");
       }
     });

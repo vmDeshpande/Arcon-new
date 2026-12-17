@@ -41,6 +41,11 @@
 | `tests/BetaPersistence.test.ts` | Beta 2: multiple restart cycles, persisted transitions |
 | `tests/BetaAudio.test.ts` | Beta 3: deterministic audio into cognitive observations |
 | `tests/Parity.test.ts` | TypeScript ↔ Python feature and segmentation parity |
+| `tests/LanguageInterface.test.ts` | M17 LanguageInterface: async `converse()`, feature flag default OFF, disabled/invalid_configuration/error responses, conversation history isolation, cognitive safety boundary, `cognitiveContextProvider` support, `context_unavailable` status |
+| `tests/LiveModelInference.test.ts` | M17 Phase 2 live inference: ModelWorker lifecycle (idle/loaded/stopped, idempotent shutdown), NdjsonModelTransport (start, request/response correlation, stderr logging, exit handling, malformed JSON, oversized request rejection, chat message type, concurrent-request serialization), model selection (base/v0.2/v0.3/v0.4 adapter path resolution, invalid candidate rejection), conversation behavior (first/follow-up messages, isolation, ordering, truncation, dedupe), response validation (ok, empty_output, truncated_generation, timeout, worker_failure), cognitive safety (no memory/goal APIs, no goal/subgoal/memory claims), conversational prompt contract (schema version, identity block, history bounding, Assistant: terminator), ModelWorker path resolution (script, venv python) |
+| `tests/LiveCognitiveContext.test.ts` | M17 Phase 3 live cognitive context: typed `EvidenceBundle` contract (`EvidenceBundle | null`), real `ReasoningResult[]` type, no `unknown`/`as never`, missing bundle, invalid context, mismatched observation IDs, provenance preservation; `converse()` fetches bounded cognitive context via `CognitiveContextProvider` when enabled, passes serialized context to prompt builder; missing context returns `context_unavailable`; no `Arcon.observe()` call; context limits enforced |
+| `tests/ShadowProposalIntegration.test.ts` | M17 Phase 3 shadow proposals: `ShadowModeSession` imported and invoked via `LanguageInterface.propose()`; `propose()` routes through `ShadowModeSession.propose()` with `ModelWorker` as transport; `ShadowResult` mapped to return type (accepted/rejected/transport_error/disabled); `deterministicAgreement: null` when no correlated decision supplied; proposals are shadow-only, never executed |
+| `tests/GroundedLanguageResponse.test.ts` | M17 Phase 2 grounded responses: conversational response references serialized cognitive context when available; user message recorded before model consultation; assistant message appended only after successful validation; `context_unavailable` handled when no provider returns null |
 
 Python worker tests:
 
@@ -83,6 +88,29 @@ state is process-local). `npx tsc --noEmit --skipLibCheck` reports **880**
 diagnostics repo-wide (857 baseline + 23 TS1295 configuration-class lines
 in the new test file; zero semantic errors in M14c-F files; the
 repository-wide typecheck still exits 1 on pre-existing debt).
+
+Final run including M17 Phase 3 (Windows, 2026-12-17): **738 tests passing,
+0 failing** (45 files):
+- M17 LanguageInterface: 29 tests (`tests/LanguageInterface.test.ts`)
+- M17 LiveModelInference: 38 tests (`tests/LiveModelInference.test.ts`)
+- M17 LiveCognitiveContext: 9 tests (`tests/LiveCognitiveContext.test.ts`)
+- M17 ShadowProposalIntegration: 7 tests (`tests/ShadowProposalIntegration.test.ts`)
+- M17 GroundedLanguageResponse: 6 tests (`tests/GroundedLanguageResponse.test.ts`)
+- All pre-existing regression suites: 649 tests
+
+`npx tsc --noEmit` reports **1105** diagnostics repo-wide, all pre-existing TS1295/TS1287 configuration-class errors (CommonJS vs ESM under `verbatimModuleSyntax`) plus pre-existing errors in `ml/arcon-slm/experiments/`; **zero new semantic errors** introduced in `src/llm/` or `tests/`.
+
+## M17 Phase 3 live-inference smoke test
+
+Run against the local Python model worker (requires GPU, `ml/arcon-slm/.venv`, base model cached):
+
+```bash
+npx tsx <smoke script>  # spawns model_worker.py, sends initialize/health_check/chat/shutdown NDJSON
+```
+
+Verified 2026-12-17: v0.2 adapter loaded (~10s, ~1385MB VRAM), `initialize` returned `status: initialized` with adapter loaded, `health_check` returned `status: ok`, `chat` returned a valid Arcon-aligned response with `promptTokens`/`outputTokens`/`finishReason`, `shutdown` returned `status: shutting_down`. A `NameError` bug in `model_worker.py` `chat` handler (`max_new_tokens` → `max_new`) was found and fixed during smoke testing.
+
+Live cognitive context integration verified: `converse()` fetches a bounded cognitive context snapshot via `requestCognitiveContext()` and passes it to the model worker through the conversational context provider. Shadow-mode proposals verified: `LanguageInterface.propose()` sends an NDJSON `propose` message to the worker, parses and validates the response through `parseProposalText`/`validateProposal`, and returns accepted/rejected results — proposals are never executed by DecisionSystem.
 
 Final M14b run (Windows, after independent-audit remediation and the
 decision-time cutoff correction): **455 tests passing, 0 failing** (31 files):

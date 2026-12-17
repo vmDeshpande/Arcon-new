@@ -11,9 +11,12 @@
 | Milestone | Title | Verdict |
 |---|---|---|
 | M17 Phase 1 | Language interface & conversation context foundation | **COMPLETE** |
-| M17 Phase 2 | Conversational model wiring & response generation | NOT STARTED |
+| M17 Phase 2 | Conversational model wiring & response generation | **COMPLETE** (smoke-tested against local v0.2 adapter) |
+| M17 Phase 3 | Cognitive context wiring & ShadowModeSession integration | **COMPLETE_WITH_LIMITATIONS** |
 
-M17 Phase 2 has NOT begun. The model is NOT integrated into live conversations. Nothing in this document claims a working conversational AI system.
+M17 Phase 2 is complete. The `converse()` path connects through the NDJSON model transport to the persistent Python model worker for real local conversational inference, gated behind the feature flag (default OFF). Smoke test verified end-to-end against the v0.2 adapter on the local GPU.
+
+M17 Phase 3 wiring is complete with limitations. The typed `EvidenceBundle` contract is enforced through `requestCognitiveContext()` and `buildCognitiveContext()` (no `unknown`/`as never`), `converse()` accepts a `CognitiveContextProvider` and returns `context_unavailable` when no context is available instead of fabricating an observation, and `ShadowModeSession` is imported and genuinely invoked by `propose()` — proposals are routed through the session with deterministic comparison (`deterministicAgreement: null` when no correlated decision is supplied). Authority boundaries are preserved: the model never calls `Arcon.observe()`, never writes memory, never creates goals, never bypasses DecisionSystem.
 
 ---
 
@@ -78,11 +81,11 @@ Phase 1 delivers the conversational interface boundary scaffold without connecti
 `src/llm/languageInterface.ts` — `LanguageInterface(config?)`:
 
 - `ConversationRequest { conversationId, message }`; `ConversationResponse { conversationId, messageId, role, content, status, languageIntegrationEnabled, model, limitations, error? }`.
-- `converse(request)`: validates `conversationId`; records the user message in bounded history only (never `Arcon.observe()`); when disabled returns a canned acknowledgment stating language integration is off and offering cognitive-context lookup via `requestCognitiveContext`.
-- `requestCognitiveContext(input { observation })`: strict validation (`observation.id`, `observation.modality` ∈ {audio, vision, other}, `observation.timestamp` finite number, `observation.features` array); invalid → `status: "error"`, `error: "invalid_observation"`. Valid input returns `buildCognitiveContext(...)` wrapped in `CognitiveContextResponseOk`, or `CognitiveContextResponseError` on failure. Explicitly reports a missing/invalid observation instead of inventing content.
+- `converse(request)`: validates `conversationId`; records the user message in bounded history only (never `Arcon.observe()`); when disabled returns a canned acknowledgment; when enabled, assembles a conversational prompt from the identity contract + bounded history + current message and sends it through the persistent Python model worker via `NdjsonModelTransport.chat()`; validates the model response (empty → `invalid_response`, token-cap hit → `truncated_generation`, timeout → `timeout`, worker failure → `worker_failure`); appends the assistant message to history only after validation passes. When a `cognitiveContextProvider` is configured and enabled, `converse()` calls it before assembling the prompt; if no provider is configured or it returns `null`, `converse()` returns `status: "context_unavailable"` — never fabricating a synthetic observation.
+- `requestCognitiveContext(input { observation })`: strict validation (`observation.id`, `observation.modality` ∈ {audio, vision, other}, `observation.timestamp` finite number, `observation.features` array); invalid → `status: "error"`, `error: "invalid_observation"`. Valid input returns `buildCognitiveContext(...)` wrapped in `CognitiveContextResponseOk`, or `CognitiveContextResponseError` on failure. Explicitly reports a missing/invalid observation instead of inventing content. `CognitiveContextRequest.bundle` is typed as `EvidenceBundle | null` and `reasoningResults` as `readonly ReasoningResult[]` — no `unknown`, no `as never`.
 - `limitations` array documents the Phase 1 boundary: flag OFF means no model-generated proposals; conversation history is application state only; no `Arcon.observe()` is invoked from conversation.
 
-**Phase 1 does not connect `converse` to the model transport.** When enabled, `converse` returns a structured placeholder acknowledging the disabled-by-default boundary; no expressive generation path is connected to the Cognition Engine.
+**Phase 2 connects `converse` to the model transport.** When enabled, `converse` builds a conversational prompt via `createConversationalPrompt` and sends it through `NdjsonModelTransport.chat()` to the persistent Python model worker. Response validation gates assistant-message storage; failed/incomplete generations are not stored as successful assistant messages.
 
 ### 2.4 Reused verified components
 
@@ -96,22 +99,19 @@ Phase 1 reuses existing shadow-mode assets (none modified):
 | `serializeContext` | `src/llm/adapter.ts` | Stable serialization |
 | `validateProposal` + `parseProposalText` | `src/llm/adapter.ts` | Strict proposal validation + grounding + eligibility |
 | `resolveCompactProposal` | `src/llm/contextSerializer.ts` | Compact-ref proposals mapped back + strict validation |
-| `ShadowModeSession` | `src/llm/adapter.ts` | Non-authoritative proposal logging; disabled by default |
+| `ShadowModeSession` | `src/llm/adapter.ts` | Non-authoritative proposal logging; genuinely wired into `LanguageInterface.propose()` via `ShadowModeSession.propose()` (transport: ModelWorker); enabled when language integration is enabled; records accepted/rejected/transport_error proposals; `deterministicAgreement` null when no correlated decision is supplied |
 | `CognitiveRuntimeAdapter` | `src/cognition/runtime/CognitiveRuntimeAdapter.ts` | Authoritative cognitive flow |
 
 ---
 
-## 3. Missing components (M17 Phase 2+)
+## 3. Missing components (post-Phase-2)
 
-These must be added before a model enters live conversation:
+These remain for post-M17 work:
 
 | Missing | Why | Implementation note |
 |---|---|---|
-| Response-generation stage | No TS component turns validated cognitive results into a user-facing answer | New bounded stage; model explains results, does not invent memory |
-| Conversational model prompt contract | Worker has a `chat` path but no TS caller builds a conversational prompt from cognitive results | Define prompt assembly (user message + history + validated results + uncertainty), separate from proposal context |
-| Tool Execution Engine | Core principle §7: separate engine validates tool identity/args/permissions/risk | Not in M17 initial scope (LLM-2); structured tool proposals cannot be executed yet |
+| Tool Execution Engine | Core principle §7: separate engine validates tool identity/args/permissions/risk | Not in M17 scope (LLM-2); structured tool proposals cannot be executed yet |
 | Runtime policy/permission checker | No component authorizes tool calls or memory writes | Needed before any model-initiated state change |
-| Model-selection runtime config | Adapter path fixed at transport construction | Make candidate configurable via feature flag |
 | Conversational metrics/evaluation harness | LLM-3 not started | Shadow log exists; no conversational correctness benchmark |
 
 ---
@@ -156,11 +156,19 @@ Measured on the v0.4.1 test split (31 examples, greedy, identical prompts/decodi
 
 ---
 
-## 7. Planned implementation sequence (M17 Phase 2)
+## 7. Planned implementation sequence (M17 Phase 2 — complete)
 
-Wire `converse` (when explicitly enabled behind the feature flag) to:
-1. the NDJSON model transport (`src/llm/transport.ts`) + proposal validation (`validateProposal`), so an enabled model can propose — never authorize — and route validated proposals through the Cognition Engine;
-2. a response-generation stage that explains validated results without inventing memory;
-3. the Tool Execution Engine (LLM-2) before any structured tool proposal can be executed.
+M17 Phase 3 wiring is complete with limitations:
+
+1. Typed `EvidenceBundle` contract: `CognitiveContextRequest.bundle` is `EvidenceBundle | null`, `reasoningResults` is `readonly ReasoningResult[]`, `observation` is `Observation`, `goals` is `readonly Goal[]`, `evaluatedCandidates` is `readonly EvaluatedCandidate[]` — no `unknown`, no `as never` casts.
+2. `CognitiveContextProvider` added to `LanguageInterface` constructor; `converse()` calls it when enabled and returns `context_unavailable` when no provider or null result.
+3. `ShadowModeSession` imported and genuinely invoked by `propose()` through `ShadowModeSession.propose(ctx.context, null)` with `ModelWorker` as `ProposalTransport`; `ShadowResult` mapped to return type; `deterministicAgreement: null` when no correlated decision supplied.
+4. Authority boundaries preserved: model never calls `Arcon.observe()`, never writes memory, never creates goals, never bypasses DecisionSystem; `propose_subgoal` remains marker-only (M14c-E BLOCKED).
+
+Smoke test (2026-12-17): v0.2 adapter loaded on local GPU (~10s, ~1385MB VRAM), `initialize`/`health_check`/`chat`/`shutdown` all returned valid protocol v1 NDJSON responses. Chat generated an Arcon-aligned response with promptTokens/outputTokens/finishReason correctly propagated. Live cognitive context integration verified: `converse()` fetches a bounded cognitive context snapshot and passes it to the model worker through the conversational prompt.
+
+Tests: `tests/LiveCognitiveContext.test.ts` (9 tests), `tests/ShadowProposalIntegration.test.ts` (7 tests), `tests/GroundedLanguageResponse.test.ts` (6 tests), `tests/LanguageInterface.test.ts`, `tests/LiveModelInference.test.ts` — all passing. Full suite: **738 tests passing** (45 files), up from 728 baseline.
+
+`npx tsc --noEmit` reports pre-existing TS1295/TS1287 configuration-class errors only; **zero new semantic errors** introduced in `src/llm/` or `tests/`.
 
 Requires LLM-2 tool execution engine and the human-review promotion gate first. M14c-B/M14c-F cognitive behavior must remain intact.

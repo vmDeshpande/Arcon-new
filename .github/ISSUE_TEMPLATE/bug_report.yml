@@ -1,0 +1,91 @@
+name: Bug Report
+description: Create a reproducible bug report for Arcon
+title: "[Bug] "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for helping improve Arcon. Please search existing issues
+        before filing a new one. Do **not** include secrets, private
+        conversation history, or personal data.
+
+  - type: input
+    id: summary
+    attributes:
+      label: Bug summary
+      description: A concise description of what went wrong.
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+      description: What did you expect to happen?
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+      description: What actually happened?
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Reproduction steps
+      description: |
+        Minimal steps to reproduce the issue. Include commands run and
+        any relevant configuration.
+    validations:
+      required: true
+
+  - type: input
+    id: component
+    attributes:
+      label: Relevant component
+      description: |
+        For example: Persona repository, Cognitive Runtime, Language
+        Interface, Python worker, tests.
+    validations:
+      required: true
+
+  - type: input
+    id: commit
+    attributes:
+      label: Commit hash or version
+      description: The commit hash or release you are running.
+    validations:
+      required: true
+
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: |
+        Node.js version, operating system, Python version (if relevant),
+        and any other pertinent details.
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Test or log output
+      description: |
+        Paste relevant logs or test output. Remove secrets, private data,
+        and environment identifiers before sharing.
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: conduct
+    attributes:
+      label: Code of Conduct
+      options:
+        - label: I have read and agree to the project's Code of Conduct
+          required: true

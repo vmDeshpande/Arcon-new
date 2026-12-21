@@ -366,6 +366,17 @@ Arcon is an evolving research and engineering project. Before changing a subsyst
 
 For setup and development conventions, see the [Development Guide](docs/DEVELOPMENT.md).
 
+## Repository Resources
+
+| Resource | Purpose |
+|---|---|
+| [Contributing Guide](CONTRIBUTING.md) | How to contribute, commit conventions, and development setup |
+| [Code of Conduct](CODE_OF_CONDUCT.md) | Community standards and enforcement (Contributor Covenant v2.1) |
+| [Security Policy](SECURITY.md) | Private vulnerability reporting and scope |
+| [Support](SUPPORT.md) | How to get help and what to include in reports |
+| [Changelog](CHANGELOG.md) | Notable changes by release |
+| [Documentation Index](docs/README.md) | Complete documentation map |
+
 ## License
 
 Apache License 2.0. See [LICENSE](LICENSE).

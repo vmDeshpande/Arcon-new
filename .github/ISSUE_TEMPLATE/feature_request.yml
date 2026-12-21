@@ -1,0 +1,78 @@
+name: Feature Request
+description: Suggest a new capability or improvement for Arcon
+title: "[Feature] "
+labels: ["enhancement", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for helping shape Arcon. Please read the
+        [Core Principle](docs/ARCON_CORE_PRINCIPLE_v2.md) and
+        [Roadmap](docs/ARCON_ROADMAP_v2.md) before filing.
+
+  - type: input
+    id: summary
+    attributes:
+      label: Feature summary
+      description: A concise description of the proposed capability.
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or use case
+      description: |
+        What problem are you trying to solve? What use case does this
+        enable?
+    validations:
+      required: true
+
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed solution
+      description: |
+        Describe the solution you have in mind and how it would fit into
+        Arcon's architecture.
+    validations:
+      required: true
+
+  - type: input
+    id: subsystem
+    attributes:
+      label: Relevant architectural subsystem
+      description: |
+        For example: Persona System, Cognitive System, Unified RAG,
+        Language Interface, Tool Execution Engine.
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: |
+        Describe any alternative approaches you considered and why they
+        were not suitable.
+    validations:
+      required: false
+
+  - type: textarea
+    id: implications
+    attributes:
+      label: Architectural implications
+      description: |
+        Does this change any architectural invariant? Does it affect the
+        Cognition Engine's authority, Persona independence, or
+        tool-authorization boundaries?
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: conduct
+    attributes:
+      label: Code of Conduct
+      options:
+        - label: I have read and agree to the project's Code of Conduct
+          required: true

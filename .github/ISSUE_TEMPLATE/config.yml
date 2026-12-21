@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Documentation
+    url: https://github.com/vmDeshpande/Arcon-new/blob/main/docs/README.md
+    about: Browse the project documentation index.
+  - name: Security vulnerability
+    url: https://github.com/vmDeshpande/Arcon-new/security/advisories/new
+    about: Report security vulnerabilities privately. Do not use public issues.
+  - name: Code of Conduct
+    url: https://github.com/vmDeshpande/Arcon-new/blob/main/CODE_OF_CONDUCT.md
+    about: Review the community Code of Conduct.

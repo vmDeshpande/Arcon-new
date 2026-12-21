@@ -1,0 +1,44 @@
+# Enforce consistent line endings across platforms
+* text=auto eol=lf
+
+# Markdown and docs
+*.md text eol=lf
+
+# Source files
+*.ts text eol=lf
+*.js text eol=lf
+
+# Python
+*.py text eol=lf
+
+# Data and config
+*.json text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.toml text eol=lf
+
+# License and governance files
+LICENSE text eol=lf
+CODE_OF_CONDUCT.md text eol=lf
+CONTRIBUTING.md text eol=lf
+SECURITY.md text eol=lf
+SUPPORT.md text eol=lf
+CHANGELOG.md text eol=lf
+AGENTS.md text eol=lf
+
+# Never normalize binary or generated assets
+*.db binary
+*.bin binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.svg binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.eot binary
+*.zip binary
+*.gz binary
+*.tar binary

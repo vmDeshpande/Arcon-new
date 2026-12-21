@@ -25,6 +25,11 @@ import type { EvidenceBundle, EvidenceRetrievalRequest, ReasoningResult } from "
 import type { Goal } from "../cognition/goals/GoalSystem.js";
 import type { CandidateActionType } from "../cognition/decision/types.js";
 import type { Episode } from "../memory/EpisodicMemory.js";
+import type { PersonaContext } from "../persona/contextCompiler.js";
+import { PersonaContextCompiler } from "../persona/contextCompiler.js";
+import { PersonaRepository } from "../persona/repository.js";
+import { PersonaRetrievalService } from "../persona/retrieval.js";
+import { DEFAULT_PERSONA_ROOT } from "../persona/paths.js";
 
 import {
   LanguageInterface,
@@ -35,10 +40,21 @@ import {
   type ModelProposal,
 } from "./languageInterface.js";
 
+export interface PersonaIntegrationConfig {
+  enabled: boolean;
+  root?: string;
+  maxTokens?: number;
+  personaLimit?: number;
+  repository?: PersonaRepository;
+  retrieval?: PersonaRetrievalService;
+  compiler?: PersonaContextCompiler;
+}
+
 export interface ArconLanguageBridgeOptions {
   arcon: Arcon;
   languageInterface?: LanguageInterface;
   repoRoot?: string;
+  persona?: PersonaIntegrationConfig;
 }
 
 export interface BridgeProposeResult {
@@ -55,6 +71,12 @@ export class ArconLanguageBridge {
   private readonly arcon: Arcon;
   private readonly languageInterface: LanguageInterface;
   private readonly repoRoot: string;
+  private readonly personaEnabled: boolean;
+  private readonly personaRepository: PersonaRepository | null;
+  private readonly personaRetrieval: PersonaRetrievalService | null;
+  private readonly personaCompiler: PersonaContextCompiler | null;
+  private readonly personaMaxTokens: number;
+  private readonly personaLimit: number;
 
   private currentObservation: Observation | null = null;
   private turnComplete = false;
@@ -70,6 +92,48 @@ export class ArconLanguageBridge {
       });
     this.repoRoot = opts.repoRoot ?? process.cwd();
 
+    const personaConfig = opts.persona ?? { enabled: false };
+    this.personaEnabled = personaConfig.enabled === true;
+    this.personaMaxTokens = personaConfig.maxTokens ?? 1200;
+    this.personaLimit = personaConfig.personaLimit ?? 20;
+
+    if (this.personaEnabled) {
+      let repository = personaConfig.repository ?? null;
+      let retrieval = personaConfig.retrieval ?? null;
+      let compiler = personaConfig.compiler ?? null;
+      if (!repository) {
+        try {
+          const created = new PersonaRepository({ root: personaConfig.root ?? DEFAULT_PERSONA_ROOT });
+          if (!created.isInitialized()) {
+            created.initialize();
+          }
+          repository = created;
+        } catch (error) {
+          console.error(
+            "Persona integration is enabled but the persona repository could not be opened; persona context will be unavailable.",
+            error instanceof Error ? error.message : String(error),
+          );
+          this.personaEnabled = false;
+        }
+      }
+      if (this.personaEnabled && !retrieval && repository) {
+        retrieval = new PersonaRetrievalService({ repository });
+      }
+      if (this.personaEnabled && !compiler && retrieval && repository) {
+        compiler = new PersonaContextCompiler({
+          retrieval,
+          repository,
+        });
+      }
+      this.personaRepository = repository;
+      this.personaRetrieval = retrieval;
+      this.personaCompiler = compiler;
+    } else {
+      this.personaRepository = null;
+      this.personaRetrieval = null;
+      this.personaCompiler = null;
+    }
+
     // Arcon's own OBSERVATION_RECEIVED handler is subscribed in the
     // constructor and runs first, persisting the episode before this
     // subscriber fires. The episode is available in episodic memory by the
@@ -82,7 +146,7 @@ export class ArconLanguageBridge {
 
   /** Read-only cognitive context provider for LanguageInterface. */
   get cognitiveContextProvider(): CognitiveContextProvider {
-    return async () => {
+    return async (input) => {
       if (this.turnComplete || !this.currentObservation) {
         return null;
       }
@@ -132,10 +196,30 @@ export class ArconLanguageBridge {
       }
       this.currentDeterministicCandidateType = deterministicCandidateType;
 
+      // Persona context is read-only and compiled per turn. Missing or invalid
+      // persona data degrades safely: cognitive context is still returned.
+      let personaContext: PersonaContext | null = null;
+      if (this.personaEnabled && this.personaCompiler && bundle) {
+        try {
+          personaContext = this.personaCompiler.compile({
+            query: input?.message ?? observation.source ?? observation.id,
+            currentEpisode: bundle.currentEpisode ?? null,
+            nativeEvidence: bundle,
+            workingMemoryEntries: bundle.workingMemoryEntries,
+            maxTokens: this.personaMaxTokens,
+            personaLimit: this.personaLimit,
+            includePersona: true,
+          });
+        } catch {
+          personaContext = null;
+        }
+      }
+
       return {
         observation,
         bundle,
         reasoningResults,
+        personaContext,
       };
     };
   }

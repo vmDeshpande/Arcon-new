@@ -27,6 +27,7 @@ import type { Observation } from "../core/types.js";
 import type { EvidenceBundle, ReasoningResult } from "../cognition/reasoning/types.js";
 import type { Goal } from "../cognition/goals/GoalSystem.js";
 import type { CandidateActionType, EvaluatedCandidate } from "../cognition/decision/types.js";
+import type { PersonaContext } from "../persona/contextCompiler.js";
 
 import {
   buildCognitiveContext,
@@ -53,6 +54,7 @@ import {
 } from "./conversationHistory.js";
 import {
   createConversationalPrompt,
+  serializePersonaContext,
   type ConversationalPromptOptions,
 } from "./conversationalPrompt.js";
 import {
@@ -120,10 +122,14 @@ export type CognitiveContextResponse = CognitiveContextResponseOk | CognitiveCon
 
 /** Read-only cognitive context provider: supplies genuine cognitive evidence
  * and reasoning results without triggering Arcon.observe() or mutating state. */
-export type CognitiveContextProvider = () => Promise<{
+export type CognitiveContextProvider = (input?: {
+  message: string;
+  conversationId: string;
+}) => Promise<{
   observation: Observation;
   bundle: EvidenceBundle | null;
   reasoningResults: readonly ReasoningResult[];
+  personaContext?: PersonaContext | null;
 } | null>;
 
 const MAX_LIMITATIONS = 20;
@@ -320,6 +326,8 @@ export class LanguageInterface {
       const history = this.history.getHistory(request.conversationId);
       let cognitiveContextAvailable = false;
       let cognitiveContextSerialized: string | null = null;
+      let personaContextAvailable = false;
+      let personaContextSerialized: string | null = null;
       if (this.isEnabled()) {
         if (!this.cognitiveContextProvider) {
           return {
@@ -333,9 +341,17 @@ export class LanguageInterface {
             limitations: ["cognitive_context_unavailable: no provider configured"],
           };
         }
-        let cognitive: { observation: Observation; bundle: EvidenceBundle | null; reasoningResults: readonly ReasoningResult[] } | null = null;
+        let cognitive: {
+          observation: Observation;
+          bundle: EvidenceBundle | null;
+          reasoningResults: readonly ReasoningResult[];
+          personaContext?: PersonaContext | null;
+        } | null = null;
         try {
-          cognitive = await this.cognitiveContextProvider();
+          cognitive = await this.cognitiveContextProvider({
+            message: request.message,
+            conversationId: request.conversationId,
+          });
         } catch {
           // Provider failure: context is unavailable, do not fabricate.
         }
@@ -348,6 +364,10 @@ export class LanguageInterface {
           if (ctx.ok) {
             cognitiveContextAvailable = true;
             cognitiveContextSerialized = ctx.serialized;
+          }
+          if (cognitive.personaContext) {
+            personaContextAvailable = true;
+            personaContextSerialized = serializePersonaContext(cognitive.personaContext);
           }
         }
         if (!cognitiveContextAvailable) {
@@ -363,11 +383,13 @@ export class LanguageInterface {
           };
         }
       }
-      const prompt = createConversationalPrompt(request.message, history, {
+      const prompt = createConversationalPrompt(request.message, history as unknown as readonly { role: "user" | "assistant"; content: string }[], {
         model: this.config.model,
         cognitiveContextAvailable,
-        cognitiveContext: cognitiveContextSerialized,
+        personaContextAvailable,
         maxHistoryTurns: 10,
+        ...(cognitiveContextSerialized !== null ? { cognitiveContext: cognitiveContextSerialized } : {}),
+        ...(personaContextSerialized !== null ? { personaContext: personaContextSerialized } : {}),
       });
 
       // Run inference through the transport. The worker serializes requests,
@@ -389,8 +411,8 @@ export class LanguageInterface {
           error: "empty_output",
           finishReason: result.finishReason,
           generationDurationMs: result.generationDurationMs,
-          promptTokens: result.promptTokens,
-          outputTokens: result.outputTokens,
+          ...(result.promptTokens !== undefined ? { promptTokens: result.promptTokens } : {}),
+          ...(result.outputTokens !== undefined ? { outputTokens: result.outputTokens } : {}),
         };
       }
 
@@ -408,8 +430,8 @@ export class LanguageInterface {
           limitations,
           finishReason: result.finishReason,
           generationDurationMs: result.generationDurationMs,
-          promptTokens: result.promptTokens,
-          outputTokens: result.outputTokens,
+          ...(result.promptTokens !== undefined ? { promptTokens: result.promptTokens } : {}),
+          ...(result.outputTokens !== undefined ? { outputTokens: result.outputTokens } : {}),
         };
       }
 
@@ -435,8 +457,8 @@ export class LanguageInterface {
         limitations,
         finishReason: result.finishReason,
         generationDurationMs: result.generationDurationMs,
-        promptTokens: result.promptTokens,
-        outputTokens: result.outputTokens,
+        ...(result.promptTokens !== undefined ? { promptTokens: result.promptTokens } : {}),
+        ...(result.outputTokens !== undefined ? { outputTokens: result.outputTokens } : {}),
       };
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);

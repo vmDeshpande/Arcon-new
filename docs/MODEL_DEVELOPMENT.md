@@ -6,7 +6,7 @@
 
 ---
 
-## 1. Selected foundation-model candidate
+## 1. Selected foundation-model candidate (evaluation only)
 
 | Field | Value |
 |---|---|
@@ -14,13 +14,37 @@
 | Official model card | https://huggingface.co/Qwen/Qwen3-1.7B-Base |
 | Checkpoint type | Base — **not** `Qwen3-1.7B` or another instruct/chat variant |
 | Exact pinned revision | `ea980cb0a6c2ae4b936e82123acc929f1cec04c1` (verified in local HF cache) |
-| Intended role | Arcon's language foundation, fine-tuned for Arcon's identity, conversational behaviour, English communication, instruction following, structured planning proposals, and eventually structured tool interaction |
+| Intended role | Language foundation for optional evaluation; **not** the source of Arcon's identity |
 
-Selection is the current development decision. It must still pass LLM-0 validation and hardware benchmarking before any training is claimed as accepted. Do not claim fine-tuning has produced an accepted model, and do not claim the model has acquired Arcon's identity or capabilities.
+Selection is the current development decision. It must still pass LLM-0 validation
+and hardware benchmarking before any training is claimed as accepted. Do not claim
+fine-tuning has produced an accepted model, and do not claim the model has acquired
+Arcon's identity or capabilities. **Fine-tuning is optional.**
+
+### Fine-tuning is optional
+
+Fine-tuning may be used in the future for measurable improvements in:
+- Structured instruction following.
+- Tool-call reliability.
+- Specialized language capabilities.
+- Response formatting.
+- Performance or deployment constraints.
+
+However, it does not define Arcon's personality, does not own Arcon's identity,
+is not mandatory for the Persona System, and must not block the Tool Execution
+Engine. The Persona System under `src/persona/` maintains Arcon's identity,
+personality, character profiles, lore, events, relationships, and governed
+self-evolution independently of any language model.
 
 ### Why a pretrained foundation
 
-Fluent natural language without recreating language pretraining from scratch. Compatible with independence: Arcon remains architecturally and cognitively independent, not pretrained-weight independent. Identity, architecture, memory, goals, evidence, decisions, tools, permissions, learning governance and runtime stay under Arcon's control. Pretrained knowledge inside weights must never be confused with Arcon's own acquired experiences; live facts come from memory systems with provenance.
+Fluent natural language without recreating language pretraining from scratch.
+Compatible with independence: Arcon remains architecturally and cognitively
+independent, not pretrained-weight independent. Identity, architecture, memory,
+goals, evidence, decisions, tools, permissions, learning governance and runtime
+stay under Arcon's control. Pretrained knowledge inside weights must never be
+confused with Arcon's own acquired experiences; live facts come from memory
+systems with provenance.
 
 ---
 

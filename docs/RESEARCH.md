@@ -48,14 +48,15 @@ research directions.
 
 The original research blanket-prohibited pretrained language models and
 required a from-scratch, randomly initialized conversational model. That
-rule is **superseded** by `docs/ARCON_CORE_PRINCIPLE_v2.md` (14 December
-2026): Arcon may use a pretrained foundation model (`Qwen/Qwen3-1.7B-Base`
-candidate) as its language foundation with Arcon-specific fine-tuning, while
-remaining architecturally and cognitively independent. Sensorimotor
-grounding, statistical learning, cross-situational association, receptive
-language, curiosity and memory consolidation research remains useful;
-external models/datasets still require license, privacy, local-operation and
-evaluation review. No language capability below is implemented.
+rule is **superseded** by `docs/ARCON_CORE_PRINCIPLE_v2.md`: Arcon may use
+a pretrained foundation model (`Qwen/Qwen3-1.7B-Base` candidate) as its
+language foundation, with fine-tuning **optional** and **not required** for
+Arcon's identity or personality, while remaining architecturally and
+cognitively independent. Sensorimotor grounding, statistical learning,
+cross-situational association, receptive language, curiosity and memory
+consolidation research remains useful; external models/datasets still
+require license, privacy, local-operation and evaluation review. No
+language capability below is implemented.
 
 ## Rejected approaches (from the original research)
 

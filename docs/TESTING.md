@@ -49,6 +49,19 @@
 | `tests/GroundedLanguageResponse.test.ts` | M17 Phase 2 grounded responses: conversational response references serialized cognitive context when available; user message recorded before model consultation; assistant message appended only after successful validation; `context_unavailable` handled when no provider returns null |
 | `tests/LanguageDataPipeline.test.ts` | M15-B language data governance: authorization (granted/revoked/pending/denied/expired consent), provenance (source ID, content hash, transformation history, manifest integrity), ingestion (valid/malformed/unsupported sources, input immutability), deduplication (exact duplicates, deterministic order-independent output, conflicting provenance), privacy (sensitive record identification, redaction, exclusion reasons, deletion propagation), splitting (deterministic assignments, train/validation/test separation, group-level leakage prevention, protected test records), preprocessing (reproducible manifests, configuration change detection) |
 
+### Persona System tests (`tests/persona/`)
+
+| File | Covers |
+|---|---|
+| `tests/persona/paths.test.ts` | Persona paths: default root, safe relative path resolution, absolute path rejection, path traversal prevention, NUL byte rejection, safe record ID validation, `isWithinRoot` |
+| `tests/persona/validation.test.ts` | Persona schema validation: trait values (numeric/enum/unknown), foundational identity, personality profile, character (Arcon and non-Arcon), lore document/metadata, persona event, relationship, relationship collection, change proposal |
+| `tests/persona/repository.test.ts` | Persona repository: initialization with seed files, character loading, Arcon personality loading, listing characters/lore/events/relationships, `validatePersonaData`, record loading by ID, missing-record handling, current version, change history, malformed JSON recovery, atomic field updates, stale version rejection, protected field rejection, previous-value mismatch, rollback, change record snapshots, relationship creation, lore appending, minimal Arcon character validation |
+| `tests/persona/retrieval.test.ts` | Persona retrieval: search by ID/content/type, filtering by characterId/eventId/status, limit/offset, provenance + evidence refs, relevance scoring (exact ID match highest), empty results for unrelated queries, repository-unavailable graceful degradation |
+| `tests/persona/contextCompiler.test.ts` | Persona Context Compiler: stable identity loading, personality loading, character/lore/event/relationship retrieval, cognitive memory bundle integration, provenance preservation, context budget enforcement, truncation marking, trust level distinction (structured vs untrusted), graceful degradation when repository unavailable |
+| `tests/persona/proposals.test.ts` | Persona self-evolution: typed change proposals, protected field rejection, stale proposal rejection (version + previous value), support-status validation, human approval workflow, self-approval prevention, applyProposal with/without approval, already-applied rejection, relationship creation via proposal, lore appending via proposal, rollback with approval, change history tracking, proposal listing |
+| `tests/persona/llmIntegration.test.ts` | LLM + persona integration: persona context serialization, `createConversationalPrompt` persona block inclusion/exclusion, `converse()` passes persona context through prompt, safe degradation without persona context |
+| `tests/persona/bridgeIntegration.test.ts` | Bridge + persona integration: PersonaContextCompiler construction when persona enabled, graceful degradation when persona repository unavailable, persona-disabled default construction, `converse()` delegation with persona-enabled bridge |
+
 Python worker tests:
 
 - `python/tests/test_worker.py` — worker feature dimension and segmentation
@@ -70,28 +83,9 @@ exists.
 
 ## Verified result
 
-M14c-F run (Windows): **19 new IntegratedCognitiveBeta tests passing** plus
-**407 targeted regression tests passing** (17 files: EpisodicMemory,
-EvidenceRetriever, ReasoningEngine, DecisionSystem, OutcomeEvaluator,
-TemporalEvidenceAdapter, PendingDecisionLifecycle, InternalIntentionHandlers,
-CognitiveRuntimeAdapter/Integration, FailureIsolation, WorkingMemory,
-Attention, SemanticMemory, GoalSystem, CuriositySystem,
-GuardedSubgoalCreation), and the **complete suite passing: 629 tests,
-38 files** (`npm test`, exit 0) in a disposable copy of the working tree
-under `%TEMP%` (robocopy excluding `.git`/`*.db`, junctioned
-`node_modules`, `ml/` excluded except the imported `scenarios.ts` fixture),
-so the original `data/*.db` files were never opened by the full suite;
-their SHA-256 hashes are identical before and after (recorded in
-`docs/COGNITIVE_RUNTIME.md` §9). This
-supersedes the M14c-A–E "full suite not rerun" notes: no tracked database
-artifacts remain (`git ls-files data/` → only `data/.gitkeep`). Verdict:
-**COMPLETE_WITH_LIMITATIONS** (M14c-E remains BLOCKED/marker-only; pending
-state is process-local). `npx tsc --noEmit --skipLibCheck` reports **880**
-diagnostics repo-wide (857 baseline + 23 TS1295 configuration-class lines
-in the new test file; zero semantic errors in M14c-F files; the
-repository-wide typecheck still exits 1 on pre-existing debt).
+**950 tests passing across 56 files** (exit 0), including **112 Persona-specific tests** across 8 test files under `tests/persona/`.
 
-Final run including M17 Phase 3 + Production bridge (Windows, 2026-12-17): **753 tests passing,
+M17 Phase 3 + Production bridge (Windows, 2026-12-17): **753 tests passing,
 0 failing** (46 files):
 - M17 LanguageInterface: 29 tests (`tests/LanguageInterface.test.ts`)
 - M17 LiveModelInference: 38 tests (`tests/LiveModelInference.test.ts`)
@@ -101,7 +95,13 @@ Final run including M17 Phase 3 + Production bridge (Windows, 2026-12-17): **753
 - M17 Production bridge: 15 tests (`tests/ArconLanguageBridge.test.ts`)
 - All pre-existing regression suites: 649 tests
 
-`npx tsc --noEmit` reports **1105** diagnostics repo-wide, all pre-existing TS1295/TS1287 configuration-class errors (CommonJS vs ESM under `verbatimModuleSyntax`) plus pre-existing errors in `ml/arcon-slm/experiments/`; **zero new semantic errors** introduced in `src/llm/` or `tests/`.
+Persona verification run: **112 tests passing** across 8 files under `tests/persona/`.
+
+`npx tsc --noEmit --skipLibCheck` reports **zero diagnostics** in `src/persona/`.
+`npx tsc --noEmit --skipLibCheck` reports pre-existing TS1295/TS1287
+configuration-class errors repo-wide plus pre-existing errors in
+`ml/arcon-slm/experiments/`; **zero new semantic errors** introduced in
+`src/persona/`, `src/llm/`, or `tests/`.
 
 ## M17 Phase 3 live-inference smoke test
 
@@ -283,18 +283,19 @@ LLM-3's fixed versioned benchmark harness remains future work.
 
 ## Milestone test history
 
-Per-milestone verified results (from `docs/archive/BETA_STATUS.md`):
+Per-milestone verified results:
 
 | Milestone | Tests | Result | Notes |
 |---|---|---|---|
-| M13 | 335 | PASS | M13 audit run; baseline 320 passing / 4 failing before audit fixes |
-| M14a | 377 | PASS | 335 baseline + 42 M14a/remediation tests |
-| M14b | 455 | PASS | 377 baseline + 78 M14b tests |
 | M14c-F | 629 | PASS | Full suite, disposable copy of working tree; original DB hashes unchanged |
 | M17 Phase 1+2+3 | 753 | PASS | 46 files; includes 15 bridge tests |
-| M15-A | 804 | PASS | 47 files; language contracts |
-| M15-B | 838 | PASS | 48 files; adds 34 data governance tests |
-| Python parity | — | PASS | `python/tests/test_worker.py` runs in venv |
+| Persona System | 112 | PASS | 8 files under `tests/persona/`; persona contracts, repository, retrieval, context compiler, self-evolution, LLM/bridge integration |
+| Full suite (all) | 950 | PASS | 56 files; includes pre-existing + M17 + Persona |
+
+Python worker tests:
+
+- `python/tests/test_worker.py` — worker feature dimension and segmentation
+  (run with the Python virtual environment activated).
 
 Per-milestone within M13:
 - Working Memory: **78 tests** passing

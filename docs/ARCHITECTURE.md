@@ -9,22 +9,30 @@ experimental worker and does not own cognitive state.
 Authoritative: `docs/ARCON_CORE_PRINCIPLE_v2.md`,
 `docs/ARCON_ROADMAP_v2.md`, `docs/MODEL_DEVELOPMENT.md`.
 
-**Pretrained foundation model + Arcon-specific fine-tuning + independent
-cognitive architecture.** Selected foundation-model candidate:
-`Qwen/Qwen3-1.7B-Base` (Base checkpoint, not an instruct/chat variant),
-subject to LLM-0 validation and hardware benchmarking. It is **planned, not
-implemented**: no model code, download, fine-tuning, or inference exists in
-this repository yet, and no claim is made that the model has Arcon's identity
-or capabilities.
+**Independent Persona System + replaceable language engine + independent
+cognitive architecture.** The Persona System maintains Arcon's identity,
+personality, character profiles, lore, events, relationships, and governed
+self-evolution through editable files — independently of any language model.
+The LLM is a pluggable language engine used by Arcon, not Arcon itself.
+Fine-tuning is optional and is not a prerequisite for Arcon to have a
+personality.
 
 Arcon must remain architecturally and cognitively independent, not
-necessarily pretrained-weight independent. Three layers:
+necessarily pretrained-weight independent. Four layers:
 
-- **Language Model (planned):** conversation, identity/personality
-  presentation, instruction interpretation, structured plan/tool proposals,
-  explanations from cognitive results. It may propose; it does not override
-  the Cognition Engine and is not the sole authority. M17 Phase 1 (interface
-  boundary), Phase 2 (model wiring/response generation), and Phase 3
+- **Persona System (implemented):** who Arcon is — identity, personality,
+  character profiles, lore, events, relationships, versioned human-approved
+  change proposals, change history, rollback. Maintained as editable files
+  under `src/persona/`. Not embedded in model weights. Not a system prompt.
+- **Cognitive System (implemented through M14c-F):** evidence validation,
+  reasoning control, uncertainty, goals, decisions, outcome evaluation,
+  learning governance. M14c-A–F integrated end to end through
+  `Arcon.observe()`; M14c-E subgoal creation is BLOCKED (marker-only).
+- **Language Interface + pluggable LLM (implemented):** conversation,
+  instruction interpretation, structured proposals, explanations from
+  cognitive results. The LLM may propose; it does not override the Cognition
+  Engine and is not the sole authority. M17 Phase 1 (interface boundary),
+  Phase 2 (model wiring/response generation), and Phase 3
   (**COMPLETE_WITH_LIMITATIONS**: typed EvidenceBundle contract enforced,
    CognitiveContextProvider wired, ShadowModeSession invoked via `propose()`,
    authority boundaries preserved) are complete. The M17 Production bridge
@@ -33,23 +41,23 @@ necessarily pretrained-weight independent. Three layers:
    read-only cognitive context (evidence, reasoning results, active goals,
    deterministic candidate type) on each observation-gated conversation turn
    without calling `Arcon.observe()` or mutating any cognitive store.
-- **Cognition Engine (implemented through M14c-F):** evidence validation,
-  reasoning control, uncertainty, goals, decisions, outcome evaluation,
-  learning governance. M14c-A–F integrated end to end through
-  `Arcon.observe()`; M14c-E subgoal creation is BLOCKED (marker-only).
-- **Specialized systems (implemented):** Working/Episodic/Semantic memory,
-  Attention, Concept Formation, Association, Prediction, Learning,
-  Motivation, Curiosity, Goal System, retrieval/reasoning/decision/outcome.
+- **Unified RAG + Persona Context Compiler (implemented):** retrieves
+  relevant information from cognitive memory and persona sources; the
+  compiler prepares bounded, provenance-preserving context for language
+  generation. RAG is a retrieval mechanism, not a replacement memory
+  architecture.
 
 Model weights are not live memory; dynamic facts must be retrieved with
 provenance. Tool proposals (future) require a separate validating executor
 (schema/permissions/risk/approval) — the model never gets unrestricted
 shell/filesystem/network authority. Model updates follow the governed
 lifecycle (propose → data review → isolated candidate → evaluation → human
-approval → promote → rollback); never auto-fine-tune on conversations. The
-previous from-scratch-only / no-pretrained-weights rule is superseded;
-historical milestone sections below that say "no LLM" describe those
-milestones as delivered and remain accurate for the current runtime.
+approval → promote → rollback); never auto-fine-tune on conversations. Fine-
+tuning is optional and is justified by measurable benefits only; it is not
+required for Arcon's identity. The previous from-scratch-only /
+no-pretrained-weights rule is superseded; historical milestone sections below
+that say "no LLM" describe those milestones as delivered and remain accurate
+for the current runtime.
 
 Current implementation status: M1–M13, M14a–M14c-F complete (M14c-E subgoal creation BLOCKED/marker-only); M17 Phase 1 language interface boundary complete; M17 Phase 2 complete (model wiring, response generation, live cognitive context integration); M17 Phase 3 COMPLETE_WITH_LIMITATIONS (typed EvidenceBundle contract, CognitiveContextProvider, ShadowModeSession wiring, authority boundaries preserved); M17 Production bridge complete (ArconLanguageBridge connect Arcon cognitive runtime to LanguageInterface via CognitiveContextProvider, feature flag default OFF).
 
@@ -906,4 +914,89 @@ language interface calling `Arcon.observe()`.
   enablement is required; no adapter is promoted to production.
 
 See `docs/LANGUAGE_INTEGRATION.md` for the full M17 interface contract and the production cognitive context integration report.
+
+## Persona System (`src/persona/`)
+
+The Persona System is Arcon's independent identity and character subsystem,
+maintained as editable files under `src/persona/` and integrated with the
+cognitive runtime through `src/llm/`. It is a core architectural layer, not an
+extension of any particular language model, and not merely a system prompt.
+
+### Data contracts (`src/persona/types.ts`)
+
+Defines `CharacterRecord` / `ArconCharacter`, `FoundationalIdentity`,
+`PersonalityProfile`, `AdaptivePersonality`, `BehavioralTendencies`,
+`ExpressionProfile`, `LoreMetadata` / `LoreDocument`, `PersonaEvent`,
+`CharacterRelationship`, `Provenance` / `EvidenceReference`,
+`PersonaChangeProposal` / `PersonaApproval`, `PersonaChangeRecord`, and
+schema versioning (`PERSONA_SCHEMA_VERSION`).
+
+### Repository (`src/persona/repository.ts`)
+
+`PersonaRepository` provides file-backed, atomic, versioned persistence of
+persona records under a configurable root directory (`data/persona` by
+default):
+
+- Safe path resolution with path-traversal prevention (`src/persona/paths.ts`)
+- Atomic writes (temp file + rename)
+- Schema validation on load (`validatePersonaData`)
+- Expected-version checks for concurrent modification detection
+- Change history appended to a JSONL file
+- Rollback from before-change snapshots
+- Malformed-file recovery (per-file try/catch; rejected items tracked)
+
+### Retrieval (`src/persona/retrieval.ts`)
+
+`PersonaRetrievalService` performs deterministic keyword/token search over
+characters, personality information, lore, events, and relationships. Every
+result carries provenance, evidence references, timestamp, and trust level
+(`"untrusted"`). No embeddings or vector database are used; semantic search is
+an optional future enhancement.
+
+### Context Compiler (`src/persona/contextCompiler.ts`)
+
+`PersonaContextCompiler` prepares bounded, provenance-preserving context for
+language generation:
+
+- Loads stable identity from the Arcon character record
+- Loads current personality, behavioral tendencies, expression profile
+- Retrieves relevant characters, lore, events, relationships via
+  `PersonaRetrievalService`
+- Receives cognitive memory context (evidence bundle, working memory entries,
+  current episode)
+- Preserves provenance for all retrieved items
+- Enforces context budgets (token estimation + truncation)
+- Distinguishes verified information from interpretations and unverified
+  content
+
+### Self-Evolution (`src/persona/proposals.ts`)
+
+`PersonaChangeService` governs persona changes:
+
+- Typed change proposals with evidence references
+- Deterministic proposal validation
+- Protected identity fields (e.g. `isArcon`)
+- Adaptive trait boundaries (`permittedChangeDomains`, `supportStatus`)
+- Human authorization required (`approveProposal`); the model cannot
+  self-authorize
+- Approved changes applied via `applyProposal` → repository updates
+- Atomic persistence with change snapshots
+- Rollback with provenance
+- Stale proposal rejection (expected version + previous value checks)
+
+Persistent proposal storage (in-memory `Map` only at present) and time-based
+stale-context rejection are documented as future work.
+
+### LLM integration
+
+`src/llm/conversationalPrompt.ts` serializes persona context into a
+`PERSONA CONTEXT` block injected into conversational prompts. `src/llm/
+languageInterface.ts` passes `personaContextAvailable` and `personaContext`
+into the prompt when a `PersonaContextCompiler` is available. `src/llm/
+arconLanguageBridge.ts` constructs the `PersonaContextCompiler` lazily behind
+a feature flag and degrades safely when persona data is unavailable.
+
+The Persona Context Compiler does not authorize decisions or actions. The
+LLM cannot directly write arbitrary persona file paths; changes flow through
+the governed `PersonaChangeService` with human approval.
 

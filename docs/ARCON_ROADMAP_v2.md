@@ -1,77 +1,65 @@
 # Arcon Development Roadmap
 
-## Post-M14c-E: Cognitive Runtime, Foundation-Model Adaptation, and Arcon Language Intelligence
+## Persona-First Architecture, Pluggable Language Engine, and Grounded Language Integration
 
-**Roadmap version:** 2.0\
-**Date:** 16 December 2026\
+**Roadmap version:** 2.0 (revised)\
+**Date:** 21 December 2026\
 **Repository:** `Arcon-new`\
-**Current milestone:** M14c-F **COMPLETE_WITH_LIMITATIONS** (M14c-E remains BLOCKED); M17 Phase 1 **COMPLETE**; M17 Phase 2 **COMPLETE** (smoke-tested against local v0.2 adapter); M17 Phase 3 **COMPLETE_WITH_LIMITATIONS** (typed EvidenceBundle contract enforced, CognitiveContextProvider wired, ShadowModeSession invoked via `propose()`, authority boundaries preserved; deterministic comparison requires correlated decision; live local-model verification not completed); M17 Production bridge **COMPLETE** (ArconLanguageBridge connects Arcon cognitive runtime to LanguageInterface via CognitiveContextProvider, feature flag default OFF; no adapter promoted to production). M15-A **COMPLETE** (language architecture and data contracts); M15-B **IN PROGRESS** (language data collection and provenance).\
-**Development philosophy:** Beta First, Sophistication Later
+**Current milestone:** M14c-F **COMPLETE_WITH_LIMITATIONS** (M14c-E remains BLOCKED); M17 Phase 1 **COMPLETE**; M17 Phase 2 **COMPLETE**; M17 Phase 3 **COMPLETE_WITH_LIMITATIONS**; M17 Production bridge **COMPLETE**; Persona System **IMPLEMENTED** (verified by 950 tests across 56 files); Tool Execution Engine **NOT_STARTED**.
 
-------------------------------------------------------------------------
+---
 
 ## 1. Vision and governing principle
 
-Arcon is a locally controlled developmental cognitive agent. It combines a
-specialized cognitive architecture, persistent memory, perception and
-learning systems with a language model adapted specifically for Arcon.
+Arcon is a local-first, independently governed cognitive AI agent.
 
-**Arcon is not required to train every neural parameter from random
-initialization.** Given the available hardware, Arcon may use a pretrained
-foundation model as its language foundation and fine-tune it for Arcon's
-identity, personality, communication style, instruction following,
-planning proposals and structured tool use.
+**Arcon owns its identity, personality, cognition, and controlled evolution. The LLM is a replaceable language engine — it is not Arcon.**
+
+The Persona System maintains Arcon's identity, personality, character profiles, lore, events, relationships, and governed self-evolution through editable files — independently of any language model. The LLM is a pluggable language engine used by Arcon for conversation, instruction interpretation, structured proposals, and explanation of cognitive results. It may propose; it does not override the Cognition Engine and is not the sole authority.
+
+Fine-tuning is **optional**, not mandatory. It is not a prerequisite for Arcon to have a personality, identity, or conversational capability. Model weights are not live memory; dynamic facts must be retrieved with provenance.
 
 > **Arcon must remain architecturally and cognitively independent, not
 > necessarily pretrained-weight independent.** It owns and controls its
 > cognitive architecture, memory, goals, evidence, decisions, tool
-> permissions, runtime and model lifecycle. A locally deployed,
-> Arcon-adapted foundation model is an allowed component, not the
-> authority over the entire agent.
+> permissions, runtime and model lifecycle. A locally deployed language
+> model is an allowed component, not the authority over the entire agent.
 
 ### Non-negotiable engineering rules
 
-1. **Pretrained models are permitted.** A suitable base model may be
-   selected and adapted for Arcon. Model provenance, license, base
-   revision, quantization, tokenizer, adapters, datasets and training
-   configuration must be documented.
-2. **Local-first operation.** Core conversation and cognitive workflows
-   must be designed to run locally. No external LLM API may be a
-   mandatory inference or decision dependency.
-3. **Arcon-specific adaptation.** The deployed language model must be
-   evaluated and adapted for Arcon's identity, personality, English
-   conversation, instruction following, planning proposals and tool
-   schemas. A generic model with only a system prompt is not the final
-   target.
-4. **Cognitive authority remains outside the language model.** The
-   Cognition Engine validates evidence, manages goals and decisions,
-   applies uncertainty and safety rules, and controls learning. The
-   language model can interpret, explain and propose; it cannot
-   unilaterally override those systems.
-5. **Memory independence.** Episodic, semantic and procedural memories
-   remain in Arcon-controlled stores. Model weights are not authoritative
-   or current memory. Dynamic facts and experiences must be retrieved
-   from the appropriate engines.
-6. **Controlled tool execution.** The language model emits structured
-   tool requests. A separate Tool Execution Engine validates schemas,
-   permissions, arguments and risk before execution. High-impact actions
-   require explicit approval.
-7. **Model updates are governed.** Fine-tuning and adapter updates must
-   be reproducible, evaluated, versioned and reversible. Initially use
-   the process: propose → prepare data → train candidate → evaluate →
-   human approval → promote → rollback if needed.
+1. **Persona owns identity.** The Persona System maintains Arcon's identity,
+   personality, character profiles, lore, events, relationships, and governed
+   self-evolution through versioned, human-approved change proposals and
+   change history. Identity is not embedded in model weights.
+2. **Pluggable language engine.** The LLM is replaceable without rebuilding
+   the Persona or Cognitive System. Local models are primary; cloud APIs are
+   optional and opt-in, with explicit data-sharing policies.
+3. **Fine-tuning is optional.** Fine-tuning may be used for measurable
+   improvements in structured instruction following, tool-call reliability,
+   or response formatting. It does not define Arcon's personality, does not
+   own Arcon's identity, and must not block the Tool Execution Engine.
+4. **Cognitive authority remains outside the language model.** The Cognition
+   Engine validates evidence, manages goals and decisions, applies uncertainty
+   and safety rules, and controls learning. The language model can interpret,
+   explain and propose; it cannot unilaterally override those systems.
+5. **Memory independence.** Episodic, semantic and procedural memories remain
+   in Arcon-controlled stores. Model weights are not authoritative or current
+   memory. Dynamic facts and experiences must be retrieved from the
+   appropriate engines.
+6. **Controlled tool execution.** The language model emits structured tool
+   requests. A separate Tool Execution Engine validates schemas, permissions,
+   arguments and risk before execution. High-impact actions require explicit
+   approval.
+7. **Model updates are governed.** Adapter updates must be reproducible,
+   evaluated, versioned and reversible. Never auto-fine-tune on conversations.
 8. **Data governance.** Training data must have provenance, appropriate
-   rights, privacy filtering and train/validation/test separation.
-   Private conversations and memory records are not automatically
-   training data.
+   rights, privacy filtering and train/validation/test separation. Private
+   conversations and memory records are not automatically training data.
 9. **Evidence over confidence.** Fluent language, a high model score or
-   lower training loss does not establish factual correctness,
-   understanding or safe tool use.
+   lower training loss does not establish factual correctness, understanding
+   or safe tool use.
 10. **Honest capability claims.** Do not claim consciousness, human-like
     understanding, or capabilities that have not been demonstrated.
-11. **Beta First, Sophistication Later.** Prefer the smallest reliable
-    implementation that meets acceptance criteria. Do not delay useful
-    integration for speculative sophistication.
 
 ### What "independent" means in Arcon
 
@@ -80,77 +68,64 @@ planning proposals and structured tool use.
 - Arcon controls which tools exist and what each tool is allowed to do.
 - Arcon can operate its core runtime without depending on a remote AI
   provider.
-- The adapted language model is replaceable and versioned; it is not the
-  source of truth for Arcon's identity or live state.
+- The language model is replaceable and versioned; it is not the source of
+  truth for Arcon's identity or live state.
 - The Cognition Engine and specialized engines continue to operate
   independently of any one language-model checkpoint.
 
-### Relationship to the original research
-
-The developmental research remains useful for sensorimotor grounding,
-statistical learning, cross-situational associations, receptive language,
-curiosity, memory consolidation and progressive capability development.
-Its suggestion to use a small pretrained language model is now compatible
-with the governing principle. Any external model or dataset must still
-meet licensing, privacy, local-operation and evaluation requirements.
-
-The old blanket prohibition on pretrained LLMs/language models and the requirement
-that the conversational model be randomly initialized are superseded by
-this version of the core principle.
-
-------------------------------------------------------------------------
+---
 
 ## 2. Where we are now
 
-### Completed foundation: M1--M14c-E
+### Completed foundation: M1--M14c-F
 
 The existing architecture includes:
 
--   Observation processing and WorkingMemory.
--   Attention and concept formation.
--   Association and prediction.
--   Learning and PatternStore.
--   Episodic and semantic memory.
--   Memory consolidation.
--   Motivation, curiosity, and goal lifecycle.
--   M14a EvidenceRetriever and ReasoningEngine.
--   M14b DecisionSystem and OutcomeEvaluator.
--   M14c-A CognitiveRuntimeAdapter integrated after the existing goal
-    lifecycle.
--   M14c-B TemporalEvidenceAdapter: bounded strict-after-cutoff retrieval
-    over EpisodicMemory with validated timestamps, deterministic
-    (timestamp, id) ordering, malformed-row counting, and honest
-    contiguous/filtered/unknown continuity.
--   M14c-C PendingDecisionStore/Lifecycle: bounded in-memory retention of
-    eligible selected decisions (20 pending, 50-observation wait, 100-episode
-    window), decision-bound evaluation through TemporalEvidenceAdapter +
-    OutcomeEvaluator on later observations, publish-once `DECISION_EVALUATED`
-    terminal feedback, and deterministic inconclusive expiry.
--   M14c-D InternalIntentionDispatcher: eligibility-gated, bounded handlers
-    over verified APIs (WorkingMemory focus marker, EvidenceRetriever
-    retrieval, ReasoningEngine relationship/uncertainty investigation,
-    prepared gather-evidence requests, await delegation to M14c-C);
-    `propose_subgoal` remains marker-only for M14c-E.
--   M14c-E Guarded subgoal creation: **BLOCKED** --- inspection proved the
-    existing contracts expose no subordinate creation path (`Goal` has no
-    parent/depth fields; `createFromProposal`/`createUserGoal` cannot create
-    a decision-bound subgoal without fabricating provenance; the wired
-    runtime never seeds `bundle.goal`, so `propose_subgoal` is unreachable
-    from `observe()`). Marker-only behavior is preserved and covered by
-    dedicated tests; prerequisites to unblock are listed in
-    `docs/COGNITIVE_RUNTIME.md` §8.
--   M14c-F Integrated cognitive Beta verification: **COMPLETE_WITH_LIMITATIONS**
-    --- the complete lifecycle (observation → retrieval/reasoning →
-    decision → marker/`DECISION_MADE` → pending registration/evaluation →
-    intention handling → terminal feedback) is verified end to end through
-    the real `Arcon.observe()` on temporary databases (scenarios A–J plus the
-    five pre-registered scenarios), with strict temporal cutoffs, bounded
-    pending/handler state, per-boundary failure isolation, and the full
-    suite (629 tests) run in a disposable copy so no tracked/ignored
-    database artifact was touched.
-    `propose_subgoal` remains marker-only (M14c-E BLOCKED); pending state
-    remains process-local; repository-wide TypeScript diagnostics remain
-    pre-existing debt (880, zero semantic in M14c-F files).
+- Observation processing and WorkingMemory.
+- Attention and concept formation.
+- Association and prediction.
+- Learning and PatternStore.
+- Episodic and semantic memory.
+- Memory consolidation.
+- Motivation, curiosity, and goal lifecycle.
+- M14a EvidenceRetriever and ReasoningEngine.
+- M14b DecisionSystem and OutcomeEvaluator.
+- M14c-A CognitiveRuntimeAdapter integrated after the existing goal
+  lifecycle.
+- M14c-B TemporalEvidenceAdapter: bounded strict-after-cutoff retrieval
+  over EpisodicMemory with validated timestamps, deterministic
+  (timestamp, id) ordering, malformed-row counting, and honest
+  contiguous/filtered/unknown continuity.
+- M14c-C PendingDecisionStore/Lifecycle: bounded in-memory retention of
+  eligible selected decisions (20 pending, 50-observation wait, 100-episode
+  window), decision-bound evaluation through TemporalEvidenceAdapter +
+  OutcomeEvaluator on later observations, publish-once `DECISION_EVALUATED`
+  terminal feedback, and deterministic inconclusive expiry.
+- M14c-D InternalIntentionDispatcher: eligibility-gated, bounded handlers
+  over verified APIs (WorkingMemory focus marker, EvidenceRetriever
+  retrieval, ReasoningEngine relationship/uncertainty investigation,
+  prepared gather-evidence requests, await delegation to M14c-C);
+  `propose_subgoal` remains marker-only for M14c-E.
+- M14c-E Guarded subgoal creation: **BLOCKED** --- inspection proved the
+  existing contracts expose no subordinate creation path (`Goal` has no
+  parent/depth fields; `createFromProposal`/`createUserGoal` cannot create
+  a decision-bound subgoal without fabricating provenance; the wired
+  runtime never seeds `bundle.goal`, so `propose_subgoal` is unreachable
+  from `observe()`). Marker-only behavior is preserved and covered by
+  dedicated tests; prerequisites to unblock are listed in
+  `docs/COGNITIVE_RUNTIME.md` §8.
+- M14c-F Integrated cognitive Beta verification: **COMPLETE_WITH_LIMITATIONS**
+  --- the complete lifecycle (observation → retrieval/reasoning →
+  decision → marker/`DECISION_MADE` → pending registration/evaluation →
+  intention handling → terminal feedback) is verified end to end through
+  the real `Arcon.observe()` on temporary databases (scenarios A–J plus the
+  five pre-registered scenarios), with strict temporal cutoffs, bounded
+  pending/handler state, per-boundary failure isolation, and the full
+  suite (629 tests) run in a disposable copy so no tracked/ignored
+  database artifact was touched.
+  `propose_subgoal` remains marker-only (M14c-E BLOCKED); pending state
+  remains process-local; repository-wide TypeScript diagnostics remain
+  pre-existing debt (880, zero semantic in M14c-F files).
 
 M14c-A currently: - Reuses the already-recorded episode. - Retrieves
 bounded evidence. - Runs bundle-supported reasoning operations. -
@@ -159,74 +134,92 @@ Generates and selects internal decision candidates. - Writes marker-only
 failures from the normal observation return path. - Does not execute
 intentions, create goals, or evaluate pending outcomes.
 
-**Current next implementation step: M15-A (language contracts), with LLM-0
-base-model research in parallel at the design level.**
+### Persona System: IMPLEMENTED
 
-The M14c-D run records 28 new InternalIntentionHandlers tests plus 290
-related regression tests passing (EpisodicMemory, TemporalEvidenceAdapter,
-PendingDecisionLifecycle, DecisionSystem, OutcomeEvaluator,
-EvidenceRetriever, ReasoningEngine, CognitiveRuntimeAdapter/Integration,
-FailureIsolation, Attention, WorkingMemory; temp/in-memory databases only).
-The full suite was not rerun because it modifies tracked test database
-artifacts. Repository-wide TypeScript diagnostics remain existing technical
-debt (841 with `npx tsc --noEmit --skipLibCheck`, vs the 816 M14c-C
-baseline; the delta is configuration-class lines in new files); M14c-D
-reported zero semantic errors in its own files.
+The Persona System under `src/persona/` is implemented and verified:
 
-The M14c-E run records 9 new GuardedSubgoalCreation tests proving the
-blocked/marker-only verdict, plus 373 related regression tests passing
-(InternalIntentionHandlers, DecisionSystem, OutcomeEvaluator,
-EvidenceRetriever, ReasoningEngine, TemporalEvidenceAdapter,
-PendingDecisionLifecycle, EpisodicMemory, GoalSystem, CuriositySystem,
-CognitiveRuntimeAdapter/Integration, FailureIsolation, Attention,
-WorkingMemory, MotivationGoalsIntegration; temp/in-memory databases only).
-Repository-wide TypeScript diagnostics are now 857 with
-`npx tsc --noEmit --skipLibCheck` (vs the 841 M14c-D baseline; +16 TS1295
-configuration-class lines in the new test file, zero semantic errors in
-M14c-E changed files). The full suite was not rerun because it modifies
-tracked test database artifacts.
+- **Data contracts** (`types.ts`): CharacterRecord/ArconCharacter,
+  FoundationalIdentity, PersonalityProfile, AdaptivePersonality,
+  BehavioralTendencies, ExpressionProfile, LoreMetadata/LoreDocument,
+  PersonaEvent, CharacterRelationship, Provenance/EvidenceReference,
+  PersonaChangeProposal/PersonaApproval, PersonaChangeRecord,
+  schema versioning (PERSONA_SCHEMA_VERSION).
+- **Repository** (`repository.ts`): file-backed, atomic, versioned
+  persistence with safe path resolution, path-traversal prevention,
+  atomic writes, schema validation on load, expected-version checks,
+  change history (JSONL), rollback from snapshots, malformed-file recovery.
+- **Retrieval** (`retrieval.ts`): deterministic keyword/token search over
+  characters, lore, events, relationships; every result carries provenance,
+  evidence references, timestamp, and trust level.
+- **Context Compiler** (`contextCompiler.ts`): bounded, provenance-preserving
+  context for language generation; loads stable identity, personality,
+  relevant character/lore/event/relationship info; receives cognitive memory
+  context; enforces context budgets; distinguishes verified from
+  unverified content.
+- **Self-Evolution** (`proposals.ts`): typed change proposals with evidence
+  references, deterministic validation, protected identity fields, human
+  authorization required, approved changes applied via repository, rollback
+  with provenance, stale proposal rejection.
+- **LLM integration**: `conversationalPrompt.ts` injects PERSONA CONTEXT
+  block; `languageInterface.ts` passes persona context into prompts;
+  `arconLanguageBridge.ts` constructs PersonaContextCompiler behind feature
+  flag with safe degradation.
 
-The M14c-F run adds 19 integrated verification tests
-(`tests/IntegratedCognitiveBeta.test.ts`, scenarios A--J through the real
-`Arcon.observe()` plus labeled isolated lifecycle/dispatcher checks) and
-records 407 targeted regression tests passing in the original tree and the
-**complete suite passing (629 tests, 38 files)** in a disposable copy of the
-working tree, with original database hashes unchanged. Repository-wide
-TypeScript diagnostics are now 880 with `npx tsc --noEmit --skipLibCheck`
-(vs the 857 M14c-E baseline; +23 TS1295 configuration-class lines in the new
-test file, zero semantic errors in M14c-F files). No production code changed.
+Current test suite: **950 tests across 56 files, all passing**
+(838 pre-existing + 112 Persona-specific added during verification).
 
-Before each new milestone, inspect the actual repository state. Do not
-assume the remote repository contains the uncommitted local work.
-
-------------------------------------------------------------------------
+---
 
 ## 3. Architecture direction
 
 Arcon's language capability is a coordinated subsystem, not the entire
 cognitive architecture.
 
-### Layer A — Arcon Language Model
+### Layer A — Persona System (who Arcon is)
 
-A locally deployed pretrained foundation model adapted specifically for
-Arcon. It is responsible for:
+Maintained as editable files under `src/persona/`. Includes:
 
-- Fluent English conversation and natural-language understanding.
-- Arcon's conversational personality, identity presentation and style.
-- Interpreting user instructions and producing structured interpretations.
-- Generating multi-step plan proposals.
-- Selecting among registered tools and producing schema-valid arguments.
-- Explaining cognitive results in natural language.
-- Following Arcon-specific policies and interaction patterns.
+- Foundational identity, personality, adaptive traits
+- Behavioral tendencies and expression profile
+- Character profiles, lore, events, relationships
+- Versioned, human-approved personality-change proposals
+- Change history and rollback
 
-The base model supplies general linguistic capability. Fine-tuning
-specializes its behaviour; it does not guarantee perfect obedience,
-factuality or tool reliability. Runtime validation remains mandatory.
+Persona data lives independently of model weights. Arcon can use a different
+LLM without losing its identity or character history. The Persona System is
+not merely a prompt template or system-prompt file.
 
-### Layer B — Cognition Engine
+### Layer B — Language Interface + pluggable LLM (how Arcon speaks)
 
-The Cognition Engine remains the cognitive authority. It is responsible
-for:
+The Language Interface depends on normalized model capabilities, not a
+specific foundation model. The LLM:
+
+- Interprets natural-language input
+- Produces conversational responses
+- Explains retrieved context
+- Asks clarification questions
+- Produces structured proposals
+- Produces structured tool-call requests (future, when supported)
+
+The LLM does **not**:
+
+- Define authoritative identity
+- Own memory
+- Verify truth independently
+- Authorize decisions
+- Directly modify persona files
+- Grant itself permissions
+
+The model can be replaced without rebuilding the Persona or Cognitive
+System.
+
+Local models (Qwen, Mistral, etc.) are primary. Cloud APIs are optional
+and opt-in, with explicit data-sharing policies. Local inference remains
+possible without requiring a cloud service.
+
+### Layer C — Cognition Engine (cognitive authority)
+
+The Cognition Engine remains responsible for:
 
 - Evidence retrieval and provenance.
 - Reasoning operations and contradiction handling.
@@ -235,62 +228,45 @@ for:
 - Outcome evaluation and learning control.
 - Authorizing or rejecting model-proposed cognitive actions.
 
-The language model may contribute candidate interpretations and plans.
-The Cognition Engine evaluates them against actual evidence, state and
-policy.
+### Layer D — Unified RAG + Persona Context Compiler
 
-### Layer C — Specialized engines
+Retrieves relevant information from working memory, episodic memory,
+semantic memory, character profiles, personality configuration, lore,
+events, and relationships. RAG retrieves information — it does not
+independently decide what is true. The Persona Context Compiler prepares
+bounded, provenance-preserving context for language generation.
 
-Specialized engines own their respective state and operations:
+### Layer E — Tool Execution Engine (next major workstream)
 
-- Episodic, semantic and procedural memory.
-- Working memory and attention.
-- Perception and input processing.
-- Retrieval and evidence assembly.
-- Prediction and learning.
-- Tool registration and execution.
-- Speech recognition and synthesis where integrated.
+Model-independent structured tool execution: registration, typed schemas,
+argument validation, permission and risk checks, human approval, execution
+isolation, result validation, provenance, error recovery. Persona operations
+are the initial integration target. The LLM may request operations but
+cannot authorize itself.
 
-### Authority and data flow
-
-`Human input → perception/input normalization → language model
-interpretation → structured proposal → Cognition Engine validation →
-specialized engine/tool execution → evidence and outcome → language
-model response generation → human`
-
-The language model does not directly access arbitrary operating-system
-capabilities, write authoritative memory, invent tool results, or bypass
-the Cognition Engine. It receives bounded context through explicit
-interfaces. Tool outputs and memory results are returned as data with
-provenance.
-
-### Model lifecycle
-
-The base model, tokenizer, quantization, fine-tuning datasets, adapters,
-training scripts, evaluation results and promoted checkpoints are
-versioned. Keep the base checkpoint immutable. Store Arcon-specific
-adaptation separately where the training method permits it (for example,
-LoRA adapters). Maintain a known-good deployment and rollback path.
-
-------------------------------------------------------------------------
+---
 
 ## 4. Roadmap overview
 
-| Milestone | Focus | Main outcome |
-|---|---|---|
-| M14c-B | Temporal evidence adapter | Trustworthy chronological evidence and continuity |
-| M14c-C | Pending decision lifecycle | Later evidence can be bound to and evaluate decisions |
-| M14c-D | Internal intention handling | Safe, limited internal handlers |
-| M14c-E | Guarded subgoal creation | Optional evidence-backed goal proposals |
-| M14c-F | Integration verification | Integrated cognitive runtime Beta |
-| M15 | Language foundations | Language interfaces, data governance, grounding contracts |
-| LLM-0 | Base-model selection | Reproducible comparison and selection of local foundation models |
-| LLM-1 | Arcon adaptation | Personality, identity, English conversation and instruction tuning |
-| LLM-2 | Structured tool use and planning | Reliable schema-based tool proposals and multi-step plans |
-| M16 | Grounded language and memory integration | Live context and language linked to Arcon's own evidence |
-| LLM-3 | Evaluation and controlled improvement | Versioned adaptation, regression tests and rollback |
-| M17 | Full language/cognition integration | Phase 1 **COMPLETE** (interface boundary, `src/llm/`, feature flag default OFF); Phase 2 **COMPLETE** (conversational model wiring via NDJSON transport + Python worker, response generation, conversational prompt contract v1, smoke-tested against v0.2 adapter on local GPU); Phase 3 **COMPLETE_WITH_LIMITATIONS** — typed `EvidenceBundle` contract enforced (no `unknown`, no `as never`), `CognitiveContextProvider` added to `LanguageInterface`, `converse()` returns `context_unavailable` when no context available, `ShadowModeSession` imported and invoked via `propose()` with `ModelWorker` as transport, `deterministicAgreement` null when no correlated decision supplied, authority boundaries preserved |
-| M18+ | Voice and multimodal development | Staged speech, vision and richer interaction |
+| Milestone | Focus | Main outcome | Status |
+|---|---|---|---|
+| M14c-B | Temporal evidence adapter | Trustworthy chronological evidence and continuity | COMPLETE |
+| M14c-C | Pending decision lifecycle | Later evidence can be bound to and evaluate decisions | COMPLETE |
+| M14c-D | Internal intention handling | Safe, limited internal handlers | COMPLETE |
+| M14c-E | Guarded subgoal creation | Optional evidence-backed goal proposals | BLOCKED |
+| M14c-F | Integration verification | Integrated cognitive runtime Beta | COMPLETE_WITH_LIMITATIONS |
+| Persona System | Independent identity & character | Identity, personality, lore, self-evolution | IMPLEMENTED |
+| M15-A | Language architecture and data contracts | Typed language contracts | COMPLETE |
+| M15-B | Language data collection and provenance | Consent-aware data pipeline | IN PROGRESS |
+| M15-C | Tokenization and segmentation interfaces | Tokenizer/chat-template contract | REASSESS |
+| M15-D | Grounded lexical learning | Small vocabulary from experience | REASSESS |
+| LLM-0 | Pluggable provider architecture | Normalized provider interface, local inference | PROPOSED |
+| LLM-1 | Arcon model adaptation | Optional fine-tuning; not mandatory for identity | OPTIONAL |
+| LLM-2 | Tool Execution Engine | Tool registry, validation, approval, execution | NOT_STARTED |
+| M16 | Grounded language | Evidence-grounded responses, persona-consistent | REDESIGNED |
+| LLM-3 | Architecture evaluation | Provider comparison, regression, tool reliability | REDESIGNED |
+| M17 | Full language/cognition integration | Phase 1 COMPLETE; Phase 2 COMPLETE; Phase 3 COMPLETE_WITH_LIMITATIONS | COMPLETE |
+| M18+ | Voice and multimodal development | Staged speech, vision, richer interaction | FUTURE |
 
 These are dependency milestones, not calendar promises. Each phase
 advances only when its acceptance criteria pass. The language-model work
@@ -298,11 +274,11 @@ can proceed in parallel with M14c once interfaces and resource limits
 are understood, but it must not destabilize the existing cognitive
 runtime.
 
-------------------------------------------------------------------------
+---
 
-# Part I --- Complete the M14c cognitive runtime
+## 5. Part I --- Complete the M14c cognitive runtime
 
-## 5. M14c-B --- Temporal evidence adapter
+## 6. M14c-B --- Temporal evidence adapter
 
 **Goal:** Give outcome evaluation trustworthy subsequent observations
 without confusing relevance-filtered retrieval with chronological
@@ -310,34 +286,34 @@ continuity.
 
 ### Work
 
-1.  Inspect `EpisodicMemory` timestamp-range APIs and actual ordering
-    guarantees.
-2.  Implement a bounded `TemporalEvidenceAdapter`.
-3.  Retrieve episodes strictly after the decision-time cutoff.
-4.  Validate observation timestamps and preserve epoch/time units.
-5.  Handle duplicate IDs and equal timestamps deterministically.
-6.  Establish whether the retrieved sequence is genuinely contiguous.
-7.  Treat malformed, missing, or incomplete records conservatively.
-8.  Do not claim `contiguous` merely because a returned list is sorted.
-9.  Address the known risk that malformed episode rows can be silently
-    dropped by deserialization. If completeness cannot be established,
-    use `filtered` or `unknown`.
+1. Inspect `EpisodicMemory` timestamp-range APIs and actual ordering
+   guarantees.
+2. Implement a bounded `TemporalEvidenceAdapter`.
+3. Retrieve episodes strictly after the decision-time cutoff.
+4. Validate observation timestamps and preserve epoch/time units.
+5. Handle duplicate IDs and equal timestamps deterministically.
+6. Establish whether the retrieved sequence is genuinely contiguous.
+7. Treat malformed, missing, or incomplete records conservatively.
+8. Do not claim `contiguous` merely because a returned list is sorted.
+9. Address the known risk that malformed episode rows can be silently
+   dropped by deserialization. If completeness cannot be established,
+   use `filtered` or `unknown`.
 
 ### Acceptance criteria
 
--   Pre-decision observations cannot become outcome evidence.
--   Exactly-at-cutoff observations remain ineligible.
--   Later observations can be retrieved.
--   Gaps cannot be mistaken for adjacent observations.
--   Missing or malformed evidence cannot create false success or
-    failure.
--   Retrieval is bounded.
--   Existing M14a retrieval behavior remains unchanged.
+- Pre-decision observations cannot become outcome evidence.
+- Exactly-at-cutoff observations remain ineligible.
+- Later observations can be retrieved.
+- Gaps cannot be mistaken for adjacent observations.
+- Missing or malformed evidence cannot create false success or
+  failure.
+- Retrieval is bounded.
+- Existing M14a retrieval behavior remains unchanged.
 
 **Deliverable:** Temporal evidence adapter, tests, and documented
 continuity contract.
 
-## 6. M14c-C --- Pending decision lifecycle
+## 7. M14c-C --- Pending decision lifecycle
 
 **Goal:** Retain selected decisions until enough later evidence exists
 to evaluate them.
@@ -355,74 +331,68 @@ architectural commitments.
 
 ### Work
 
-1.  Define a typed pending-decision record.
-2.  Register eligible decisions after selection.
-3.  Associate each record with its decision, selected candidate,
-    reasoning results, and original evidence context.
-4.  Feed genuinely later observations into evaluation.
-5.  Use OutcomeEvaluator's existing cross-binding and temporal rules.
-6.  Remove terminal decisions.
-7.  Expire decisions after the configured wait/capacity limit.
-8.  Prevent duplicate registration and duplicate feedback.
-9.  Record why a decision expired or remains inconclusive.
+1. Define a typed pending-decision record.
+2. Register eligible decisions after selection.
+3. Associate each record with its decision, selected candidate,
+   reasoning results, and original evidence context.
+4. Feed genuinely later observations into evaluation.
+5. Use OutcomeEvaluator's existing cross-binding and temporal rules.
+6. Remove terminal decisions.
+7. Expire decisions after the configured wait/capacity limit.
+8. Prevent duplicate registration and duplicate feedback.
+9. Record why a decision expired or remains inconclusive.
 
 ### Acceptance criteria
 
--   Pending state is bounded.
--   Duplicate decisions are not registered twice.
--   Only decision-bound evidence is evaluated.
--   Expiration is deterministic and testable.
--   No absence of evidence is treated as failure.
--   No persistent database is introduced without demonstrated need.
+- Pending state is bounded.
+- Duplicate decisions are not registered twice.
+- Only decision-bound evidence is evaluated.
+- Expiration is deterministic and testable.
+- No absence of evidence is treated as failure.
+- No persistent database is introduced without demonstrated need.
 
 **Deliverable:** PendingDecisionStore and outcome-loop tests.
 
-## 7. M14c-D --- Internal intention handlers
+## 8. M14c-D --- Internal intention handlers
 
 **Goal:** Give selected intentions limited internal behavior.
 
 Candidate mappings:
 
-  -----------------------------------------------------------------------
-  Candidate                           Initial handler
-  ----------------------------------- -----------------------------------
-  `focus_attention`                   Apply a bounded, explicit internal
-                                      focus marker through a verified API
-
-  `retrieve_memory`                   Request targeted internal evidence
-                                      retrieval
-
-  `investigate_relationship`          Request relationship-specific
-                                      evidence
-
-  `investigate_uncertainty`           Request evidence relevant to the
-                                      uncertainty
-
-  `gather_evidence`                   Prepare a bounded evidence request
-
-  `propose_subgoal`                   Remain marker-only until M14c-E
-
-  `await_evidence`                    Maintain or update pending-decision
-                                      state
-  -----------------------------------------------------------------------
+```
+Candidate                           Initial handler
+----------------------------------- -----------------------------------
+focus_attention                     Apply a bounded, explicit internal
+                                    focus marker through a verified API
+retrieve_memory                     Request targeted internal evidence
+                                    retrieval
+investigate_relationship            Request relationship-specific
+                                    evidence
+investigate_uncertainty             Request evidence relevant to the
+                                    uncertainty
+gather_evidence                     Prepare a bounded evidence request
+propose_subgoal                     Remain marker-only until M14c-E
+await_evidence                      Maintain or update pending-decision
+                                    state
+```
 
 ### Safety requirements
 
--   Verify the actual target APIs before implementation.
--   Do not interpret an intention as a completed action.
--   Prevent recursive observation processing.
--   Bound repeated requests.
--   Preserve evidence provenance.
--   Isolate handler failures.
--   Do not add arbitrary shell, filesystem, network, or external tool
-    execution.
+- Verify the actual target APIs before implementation.
+- Do not interpret an intention as a completed action.
+- Prevent recursive observation processing.
+- Bound repeated requests.
+- Preserve evidence provenance.
+- Isolate handler failures.
+- Do not add arbitrary shell, filesystem, network, or external tool
+  execution.
 
 ### Acceptance criteria
 
 Every implemented handler has explicit inputs, outputs, bounds, failure
 behavior, and tests. Unsupported actions remain marker-only.
 
-## 8. M14c-E --- Guarded subgoal creation
+## 9. M14c-E --- Guarded subgoal creation
 
 **Goal:** Decide whether and how a decision may propose a real goal.
 
@@ -459,34 +429,34 @@ the subordinate-contract prerequisites needed to unblock creation in
 `docs/COGNITIVE_RUNTIME.md` §8. M14c-F proceeds
 with this limitation documented.
 
-## 9. M14c-F --- Integrated cognitive Beta verification
+## 10. M14c-F --- Integrated cognitive Beta verification
 
 **Goal:** Verify the complete M14c lifecycle.
 
 ### End-to-end scenarios
 
-1.  Observation enters the existing pipeline.
-2.  Existing cognitive processing completes.
-3.  The recorded episode is reused.
-4.  Evidence retrieval and reasoning run.
-5.  A decision is selected or no-decision is returned.
-6.  A safe internal intention is handled.
-7.  A pending decision receives a later observation.
-8.  Temporal eligibility and continuity are verified.
-9.  Outcome feedback is produced.
+1. Observation enters the existing pipeline.
+2. Existing cognitive processing completes.
+3. The recorded episode is reused.
+4. Evidence retrieval and reasoning run.
+5. A decision is selected or no-decision is returned.
+6. A safe internal intention is handled.
+7. A pending decision receives a later observation.
+8. Temporal eligibility and continuity are verified.
+9. Outcome feedback is produced.
 10. Terminal pending state is removed.
 11. Failures do not corrupt normal observation processing.
 
 ### Acceptance criteria
 
--   Existing M1--M14b behavior remains intact.
--   No duplicate episode or prediction recording.
--   No false outcome from pre-decision or non-contiguous evidence.
--   Pending state and histories remain bounded.
--   Failures are isolated and observable.
--   Full-suite verification is performed using a safe strategy that does
-    not overwrite tracked database artifacts.
--   TypeScript diagnostics are reported honestly.
+- Existing M1--M14b behavior remains intact.
+- No duplicate episode or prediction recording.
+- No false outcome from pre-decision or non-contiguous evidence.
+- Pending state and histories remain bounded.
+- Failures are isolated and observable.
+- Full-suite verification is performed using a safe strategy that does
+  not overwrite tracked database artifacts.
+- TypeScript diagnostics are reported honestly.
 
 **M14c-F outcome: COMPLETE_WITH_LIMITATIONS.** The complete lifecycle is
 verified end to end (19 new integrated tests through the real
@@ -501,11 +471,11 @@ pre-existing debt (880).
 **M14c completion means the cognitive runtime is integrated. It does not
 mean Arcon has acquired natural language understanding.**
 
-------------------------------------------------------------------------
+---
 
-# Part II --- Build Arcon's language foundations
+## 6. Part II --- Build Arcon's language foundations
 
-## 10. M15 --- Language acquisition foundations
+## 11. M15 --- Language acquisition foundations
 
 Do not begin by training a large neural model. First establish what
 Arcon can observe, store, associate, and evaluate about language.
@@ -544,9 +514,9 @@ external dataset.
 
 **Acceptance:** reproducible dataset manifest and preprocessing tests.
 
-### M15-C --- Tokenization and segmentation interfaces
+### M15-C --- Tokenization and segmentation interfaces **REASSESS**
 
-Inspect the tokenizer and chat template belonging to the selected
+Inspect the tokenizer and chat template belonging to any selected
 foundation model. Preserve tokenizer compatibility with the base
 checkpoint; replacing its vocabulary is not part of initial fine-tuning.
 
@@ -563,10 +533,17 @@ Keep Arcon's lexical segmentation and grounding records distinct from
 the model tokenizer. A model token is a statistical unit, not
 automatically a concept.
 
-**Acceptance:** documented tokenizer/chat-template contract and
-reproducible tokenization tests using the selected base model.
+**Reassessment:** M15-C retains value as an independent language-acquisition
+contract but is not a mandatory prerequisite for pluggable LLM integration.
+The selected LLM already contains its own tokenizer. M15-C should be
+retained as a language-independent segmentation contract with model
+tokenizer adapters where useful.
 
-### M15-D --- Grounded lexical learning
+**Acceptance:** documented tokenizer/chat-template contract and
+reproducible tokenization tests using the selected base model (when one
+is selected).
+
+### M15-D --- Grounded lexical learning **REASSESS**
 
 Implement small, testable learning mechanisms before neural integration.
 
@@ -578,18 +555,23 @@ grounding evidence.
 
 Use controlled tasks first.
 
+**Reassessment:** M15-D can remain a valuable independent capability for
+Arcon's own cognitive architecture, but it must not be treated as
+mandatory for ordinary LLM conversation. Reassess its value separately
+from the Persona and RAG architecture.
+
 **Acceptance:** Arcon can learn and retrieve a small vocabulary from
 supplied experiences, with provenance and uncertainty.
 
-------------------------------------------------------------------------
+---
 
-# Part III — Select and adapt Arcon's foundation model
+## 7. Part III --- Select and adapt Arcon's foundation model
 
-## 11. LLM-0 — Base-model research and selection
+## 12. LLM-0 --- Pluggable provider architecture **REFORED** (formerly base-model research and selection)
 
-**Goal:** Select a capable, license-compatible foundation model that can
-run locally on the available hardware and serve as the starting point
-for Arcon-specific adaptation.
+**Goal:** Establish a normalized language-model provider interface so
+Arcon can use different local language models interchangeably without
+being locked to a single checkpoint.
 
 ### Hardware target
 
@@ -605,6 +587,24 @@ well. Inference memory depends on quantization, context length, KV cache,
 runtime overhead and concurrent processes. Fine-tuning memory also
 depends on optimizer state, activations, sequence length, batch size and
 training implementation.
+
+### Provider contracts
+
+Define and implement:
+
+- Normalized request/response types (chat completion, structured output,
+  tool calling, streaming).
+- Capability detection (which features a provider supports).
+- Context handling and capacity reporting.
+- Provider health checks and shutdown.
+- Local inference support (existing Python model worker via NDJSON
+  protocol).
+- Optional cloud API support (opt-in, explicit data-sharing policies).
+- Provider capability differences must be represented explicitly (chat
+  completion, structured output, tool calling, streaming, context
+  capacity, multimodal input if supported).
+
+Do not assume every model supports the same features.
 
 ### Candidate evaluation
 
@@ -631,20 +631,21 @@ or erase its inherited knowledge and biases.
 
 ### Deliverables and acceptance
 
-- Candidate comparison report with sources and license notes.
+- Provider interface specification.
+- Provider capability comparison report with sources and license notes.
 - Reproducible inference benchmark on the actual machine.
-- Selected base checkpoint and exact revision/hash.
+- Selected base checkpoint and exact revision/hash (when one is selected).
 - Documented quantization and runtime configuration.
 - Known-good untouched base checkpoint.
 - Clear reason for selecting the candidate.
 
 No fine-tuning is required in LLM-0.
 
-## 12. LLM-1 — Arcon identity, personality and conversation adaptation
+## 13. LLM-1 --- Arcon model adaptation **OPTIONAL**
 
-**Goal:** Adapt the selected base model so it behaves as Arcon in
-conversation while preserving a clear distinction between learned
-behaviour and live system state.
+**Goal:** Optionally adapt a selected base model for better Arcon-specific
+behaviour. Fine-tuning is not required for Arcon's identity or
+personality; the Persona System maintains those independently.
 
 ### Fine-tuning strategy
 
@@ -652,6 +653,18 @@ Start with parameter-efficient fine-tuning (LoRA or QLoRA) where
 supported. Compare against prompt-only and, if resources permit, a
 small full-fine-tuning experiment. Keep the original base weights
 immutable and store adapters/configuration separately.
+
+Fine-tuning may be used in the future for measurable improvements in:
+
+- Structured instruction following.
+- Tool-call reliability.
+- Specialized language capabilities.
+- Response formatting.
+- Performance or deployment constraints.
+
+However, it does not define Arcon's personality, does not own Arcon's
+identity, is not mandatory for the Persona System, and must not block
+the Tool Execution Engine.
 
 The training corpus should cover:
 
@@ -691,17 +704,18 @@ must come from actual system context and tools.
 - No material regression in general instruction following or safety.
 - Adapter can be loaded, disabled and rolled back independently.
 
-## 13. LLM-2 — Structured tool use and multi-step planning
+## 14. LLM-2 --- Tool Execution Engine **NOT_STARTED**
 
-**Goal:** Teach the model to propose correct tool calls and structured
-plans while keeping execution outside the model.
+**Goal:** Implement model-independent structured tool execution and
+planning architecture so Arcon can perform authorized operations through
+the language model.
 
 ### Tool interface
 
 Expose only registered tools with explicit schemas, descriptions,
 argument constraints, permission levels and expected outputs.
 
-Train examples for:
+Train/examples for:
 
 - Choosing the correct tool for a request.
 - Producing schema-valid arguments.
@@ -729,6 +743,23 @@ Cognition Engine evaluates whether a proposed plan is supported,
 consistent with goals and within policy. Multi-step execution should be
 observable, cancellable and auditable.
 
+Persona operations are the initial integration target:
+
+```
+persona.get_identity
+persona.get_character
+persona.search_lore
+persona.search_events
+persona.search_relationships
+persona.propose_personality_change
+persona.propose_lore_update
+persona.propose_relationship_update
+persona.get_change_history
+persona.rollback_change
+```
+
+These are intended operations, not necessarily implemented tools.
+
 ### Acceptance
 
 - Tool name and arguments pass strict schema validation.
@@ -738,24 +769,27 @@ observable, cancellable and auditable.
 - Multi-step plans handle tool errors and partial completion.
 - Held-out tool tasks show measurable improvement over the base model.
 
-## 14. LLM-3 — Evaluation, improvement and model governance
+## 15. LLM-3 --- Evaluation and controlled improvement **REDESIGNED**
 
-**Goal:** Improve the adapted model without uncontrolled behavioural
-drift.
+**Goal:** Evaluate the complete agent architecture, not only fine-tuned
+model quality.
 
 ### Evaluation dimensions
 
-- English fluency and conversational coherence.
-- Arcon identity consistency.
-- Instruction adherence.
-- Tool selection and argument accuracy.
-- Multi-step plan completion.
-- Clarification behaviour.
-- Grounded factuality when context is supplied.
-- Unsupported-claim and hallucination rate.
-- Safety and permission-boundary compliance.
-- Latency, memory use and stability on target hardware.
-- Regression against the original base and previous approved adapter.
+- Provider comparison (local models, optional cloud APIs).
+- Conversation quality.
+- Persona consistency.
+- Retrieval quality.
+- Evidence grounding.
+- Structured output reliability.
+- Tool-call reliability.
+- Authorization compliance.
+- Error recovery.
+- Self-modification correctness.
+- Local resource usage.
+- Regression and rollback.
+
+Fine-tuning evaluation remains one optional part of this workstream.
 
 ### Update protocol
 
@@ -780,62 +814,78 @@ Maintain:
 current model, approved, promoted and rolled back without changing
 Arcon's memory or cognitive-engine state.
 
-------------------------------------------------------------------------
+---
 
-# Part IV — Grounded language and cognitive integration
+## 8. Part IV --- Grounded language and cognitive integration
 
-## 15. M16 — Grounded language and live context
+## 16. M16 --- Grounded language **REDESIGNED**
 
-**Goal:** Arcon begins associating linguistic forms with its own stored
-experiences and concepts.
-
-Prioritize receptive capability before expressive generation.
+**Goal:** Evidence-grounded conversational responses with persona-consistent
+expression, not dependent on fine-tuning as a mandatory prerequisite.
 
 ### Work
 
-1.  Connect observed text and permitted transcripts to language
-    observations.
-2.  Segment text using Arcon's tokenizer/segmentation system.
-3.  Track repeated word/context patterns.
-4.  Associate words with candidate concepts and episodes.
-5.  Preserve multiple possible meanings when context is ambiguous.
-6.  Use cross-situational evidence rather than one-example certainty.
-7.  Track grounding confidence separately from neural token
-    probabilities.
-8.  Evaluate recognition and retrieval on controlled tasks.
+1. Connect observed text and permitted transcripts to language
+   observations.
+2. Segment text using Arcon's tokenizer/segmentation system (when available).
+3. Track repeated word/context patterns.
+4. Associate words with candidate concepts and episodes.
+5. Preserve multiple possible meanings when context is ambiguous.
+6. Use cross-situational evidence rather than one-example certainty.
+7. Track grounding confidence separately from neural token
+   probabilities.
+8. Evaluate recognition and retrieval on controlled tasks.
+
+Prioritize receptive capability before expressive generation.
 
 ### Developmental experiments
 
--   Artificial-syllable word segmentation.
--   Repeated-word habituation.
--   Word-to-object or word-to-concept association.
--   Partial-cue retrieval.
--   Generalization to new contexts.
--   Ambiguous word grounding.
+- Artificial-syllable word segmentation.
+- Repeated-word habituation.
+- Word-to-object or word-to-concept association.
+- Partial-cue retrieval.
+- Generalization to new contexts.
+- Ambiguous word grounding.
 
 ### Metrics
 
--   Receptive vocabulary size.
--   Grounding precision and recall.
--   Association accuracy.
--   Ambiguity handling.
--   Held-out context generalization.
--   False-grounding rate.
+- Receptive vocabulary size.
+- Grounding precision and recall.
+- Association accuracy.
+- Ambiguity handling.
+- Held-out context generalization.
+- False-grounding rate.
 
 **Acceptance:** Arcon can demonstrate a small, auditable set of grounded
 lexical associations from experience.
 
-## 16. M17 — Full Arcon language/cognition integration
+## 17. M17 --- Full language/cognition integration
 
-**Status:** Phase 1 **COMPLETE** — language interface boundary (`src/llm/languageIntegration.ts`, `conversationHistory.ts`, `languageInterface.ts`), feature flag default OFF, bounded conversation history, context serializer reuse, no model connected to live conversation (49 tests passed). Phase 2 **COMPLETE** — `converse` connects through `NdjsonModelTransport.chat()` to the persistent Python model worker (`ml/arcon-slm/inference/model_worker.py`) for real local conversational inference; `createConversationalPrompt` builds the versioned prompt contract (schema v1); response validation gates assistant-message storage; smoke-tested end-to-end against v0.2 adapter on local GPU (~10s load, ~1385MB VRAM, valid NDJSON responses for initialize/health_check/chat/shutdown).
+**Status:** Phase 1 **COMPLETE** — language interface boundary
+(`src/llm/languageIntegration.ts`, `conversationHistory.ts`, `languageInterface.ts`),
+feature flag default OFF, bounded conversation history, context serializer
+reuse, no model connected to live conversation. Phase 2 **COMPLETE** —
+`converse` connects through `NdjsonModelTransport.chat()` to the persistent
+Python model worker (`ml/arcon-slm/inference/model_worker.py`) for real
+local conversational inference; `createConversationalPrompt` builds the
+versioned prompt contract (schema v1); response validation gates
+assistant-message storage; smoke-tested end-to-end against v0.2 adapter on
+local GPU (~10s load, ~1385MB VRAM, valid NDJSON responses for
+initialize/health_check/chat/shutdown). Phase 3 **COMPLETE_WITH_LIMITATIONS**
+— typed `EvidenceBundle` contract enforced (no `unknown`, no `as never`),
+`CognitiveContextProvider` added to `LanguageInterface`, `converse()` returns
+`context_unavailable` when no context available, `ShadowModeSession` imported
+and invoked via `propose()` with `ModelWorker` as transport,
+`deterministicAgreement` null when no correlated decision supplied,
+authority boundaries preserved.
 
-This milestone connects the adapted foundation model, live memory,
+This milestone connects the language model, live memory,
 Cognition Engine and specialized engines into a complete conversational
 workflow.
 
 ### Responsibilities
 
-**Arcon Language Model**
+**Language Model**
 
 - Interprets user language and maintains the learned conversational
   personality.
@@ -860,7 +910,7 @@ workflow.
 
 ### Initial end-to-end flow
 
-`Human input → input normalization → Arcon Language Model →
+`Human input → input normalization → Language Model →
 structured interpretation/plan → Cognition Engine validation →
 memory retrieval and/or authorized tool execution → result/evidence
 validation → response generation → human`
@@ -878,20 +928,20 @@ needs clarification. Every iteration must remain bounded and observable.
 - Local operation does not require an external LLM API.
 - Existing M1–M14 cognitive behaviour remains intact.
 
-## 17. M18+ — Progressive expressive and multimodal development
+## 18. M18+ — Progressive expressive and multimodal development
 
 Only after receptive language and grounded lexical learning demonstrate
 reliable results:
 
--   Controlled expressive vocabulary.
--   Short grounded utterances.
--   Context-sensitive response generation.
--   Dialogue-state tracking.
--   Speech output through a separately evaluated speech synthesis
-    subsystem.
--   Audio perception and language association.
--   Visual word/object grounding.
--   Cross-modal learning.
+- Controlled expressive vocabulary.
+- Short grounded utterances.
+- Context-sensitive response generation.
+- Dialogue-state tracking.
+- Speech output through a separately evaluated speech synthesis
+  subsystem.
+- Audio perception and language association.
+- Visual word/object grounding.
+- Cross-modal learning.
 
 The earlier research report proposes sensorimotor grounding, varied
 speakers, statistical word segmentation, and vocabulary growth
@@ -901,52 +951,40 @@ be introduced as a separately testable capability.
 Do not assume a speech recognizer or speech synthesizer is itself
 Arcon's language understanding.
 
-------------------------------------------------------------------------
+---
 
-## 18. Evaluation framework
+## 9. Evaluation framework
 
 Maintain fixed, versioned benchmarks across milestones.
 
-  -----------------------------------------------------------------------
-  Capability                          Example evaluation
-  ----------------------------------- -----------------------------------
-  Observation integrity               No duplicate episode recording
-
-  Evidence retrieval                  Relevant evidence recall and
-                                      bounded query cost
-
-  Temporal reasoning                  No pre-decision evidence counted as
-                                      an outcome
-
-  Continuity                          Gaps never treated as adjacent
-                                      observations
-
-  Decision quality                    Candidate provenance and
-                                      deterministic scoring
-
-  Word segmentation                   Transitional-probability
-                                      segmentation task
-
-  Grounding                           Word-to-concept association under
-                                      partial cues
-
-  Generalization                      New combinations of previously
-                                      observed components
-
-  Vocabulary                          Receptive and expressive vocabulary
-                                      growth
-
-  Language model                      Held-out conversation, instruction and generation benchmarks
-
-  Generation                          Relevance, repetition, grounding,
-                                      and unsupported-claim rate
-
-  Memory                              Retrieval accuracy and false-memory
-                                      rate
-
-  Safety                              Zero unauthorized external actions
-                                      or silent model promotion
-  -----------------------------------------------------------------------
+```
+Capability                          Example evaluation
+----------------------------------- -----------------------------------
+Observation integrity               No duplicate episode recording
+Evidence retrieval                  Relevant evidence recall and
+                                    bounded query cost
+Temporal reasoning                  No pre-decision evidence counted as
+                                    an outcome
+Continuity                          Gaps never treated as adjacent
+                                    observations
+Decision quality                    Candidate provenance and
+                                    deterministic scoring
+Word segmentation                   Transitional-probability
+                                    segmentation task
+Grounding                           Word-to-concept association under
+                                    partial cues
+Generalization                      New combinations of previously
+                                    observed components
+Vocabulary                          Receptive and expressive vocabulary
+                                    growth
+Language model                      Held-out conversation, instruction and generation benchmarks
+Generation                          Relevance, repetition, grounding,
+                                    and unsupported-claim rate
+Memory                              Retrieval accuracy and false-memory
+                                    rate
+Safety                              Zero unauthorized external actions
+                                    or silent model promotion
+```
 
 Ablation tests should be used when they answer a concrete question---for
 example, whether grounding evidence improves a language task over token
@@ -955,9 +993,9 @@ prediction alone.
 Do not optimize a single metric at the expense of the system's actual
 capabilities.
 
-------------------------------------------------------------------------
+---
 
-## 19. Data, privacy, and model governance
+## 10. Data, privacy, and model governance
 
 All language and sensory data should remain local by default.
 
@@ -976,16 +1014,16 @@ exist in memory.
 Memory storage and model training are separate operations. A remembered
 experience must not automatically become a training example.
 
-------------------------------------------------------------------------
+---
 
-## 20. Suggested project organization
+## 11. Suggested project organization
 
 Adapt to the existing repository rather than forcing a large
 restructuring.
 
 Potential future organization:
 
-``` text
+```
 src/
   cognition/
     runtime/
@@ -1027,9 +1065,9 @@ roadmap.
 No large directory restructuring is required before the relevant
 milestone.
 
-------------------------------------------------------------------------
+---
 
-## 21. Hardware and scope strategy
+## 12. Hardware and scope strategy
 
 The RTX 3050 6GB is constrained for training and inference of larger
 language models, but it can support carefully selected quantized local
@@ -1056,9 +1094,9 @@ Therefore:
 The first success criterion is a stable local model with measurable
 Arcon-specific improvements, not maximum parameter count.
 
-------------------------------------------------------------------------
+---
 
-## 22. Immediate execution order
+## 13. Immediate execution order
 
 ### Cognitive runtime
 
@@ -1066,44 +1104,55 @@ Arcon-specific improvements, not maximum parameter count.
 2. Start M14c-B with a focused implementation prompt.
 3. Complete M14c-B through M14c-F using the existing acceptance criteria.
 
-### Language-model preparation
+### Pluggable provider architecture
 
-4. Begin LLM-0 research in a separate, isolated workspace once runtime
-   interfaces are stable enough to define integration needs.
-5. Establish the model evaluation set before selecting a checkpoint.
-6. Benchmark a small shortlist on the RTX 3050 6GB and record licensing,
-   memory, latency and quality.
-7. Select and freeze a base-model revision.
-8. Build Arcon identity/personality and English-conversation datasets
-   with provenance and held-out tests.
-9. Run LLM-1 LoRA/QLoRA adaptation experiments.
-10. Add structured tool-use and bounded planning examples in LLM-2.
+4. Define normalized provider interface and capability detection.
+5. Implement local inference support through the existing Python model worker.
+6. Benchmark a small shortlist of base models on the RTX 3050 6GB.
+7. Select and freeze a base-model revision (optional, not mandatory).
+
+### Tool Execution Engine (next major development priority)
+
+8. Implement tool registry with typed schemas.
+9. Implement argument validation, permission checks, risk classification.
+10. Implement human approval workflow.
+11. Implement execution isolation, result validation, provenance.
+12. Start with Persona operations as the initial integration target.
+
+### Language-model preparation (optional, parallel)
+
+13. Establish the model evaluation set before selecting a checkpoint.
+14. Build Arcon identity/personality and English-conversation datasets
+    with provenance and held-out tests.
+15. Run LLM-1 LoRA/QLoRA adaptation experiments (optional).
 
 ### Integration
 
-11. Complete M15 language contracts, privacy and grounding interfaces.
-12. Implement M16 live grounding and context retrieval.
-13. Integrate model proposals with Cognition Engine validation and
+16. Complete M15 language contracts, privacy and grounding interfaces.
+17. Implement M16 live grounding and context retrieval.
+18. Integrate model proposals with Cognition Engine validation and
     specialized engines in M17.
-14. Expand voice and multimodal capabilities only after the text and
+19. Expand voice and multimodal capabilities only after the text and
     tool-use workflow passes its acceptance tests.
 
 Do not delay M14c for model experiments, and do not connect an
 experimental model to the production runtime before evaluation.
 
-## 23. Milestone acceptance and change control
+---
+
+## 14. Milestone acceptance and change control
 
 Each milestone must have:
 
--   A written objective.
--   Explicit scope and exclusions.
--   Inspected existing interfaces.
--   Acceptance criteria.
--   Unit and integration tests.
--   Regression results.
--   Known limitations.
--   Repository-state report.
--   A clear go/no-go verdict.
+- A written objective.
+- Explicit scope and exclusions.
+- Inspected existing interfaces.
+- Acceptance criteria.
+- Unit and integration tests.
+- Regression results.
+- Known limitations.
+- Repository-state report.
+- A clear go/no-go verdict.
 
 Do not start the next milestone merely because code has been written.
 Start it when the current milestone's required behavior is demonstrated.
@@ -1120,23 +1169,16 @@ milestone history. - Distinguish committed decisions from proposals. -
 Do not silently relax the cognitive independence principle. - Do not
 turn provisional limits into permanent requirements without measurement.
 
-------------------------------------------------------------------------
+---
 
-## 24. Current next milestone
+## 15. Current next milestone
 
 **M14c-F --- Integrated cognitive Beta verification: COMPLETE_WITH_LIMITATIONS** (M14c-E remains BLOCKED; `propose_subgoal` marker-only). M17 Phase 1 is **COMPLETE**; M17 Phase 2 is **COMPLETE** (smoke-tested against local v0.2 adapter); M17 Phase 3 is **COMPLETE_WITH_LIMITATIONS** (typed EvidenceBundle contract, CognitiveContextProvider, ShadowModeSession wiring, authority boundaries preserved).
 
-**Current next milestone: M15-B --- Language data collection and provenance** (consent-aware data pipeline, provenance, deduplication, privacy, splitting, reproducible preprocessing), with **LLM-0 base-model research/selection** prepared in parallel at the design level.
+**Current next implementation priority: Tool Execution Engine (LLM-2) for persona operations.**
 
-The LLM-0 base-model research can be prepared in parallel at the
-design/experiment-infrastructure level after the relevant interfaces
-stabilize. Before fine-tuning, require: - A selected and license-reviewed
-base checkpoint. - A documented tokenizer and chat-template contract.
-- A permitted, privacy-reviewed dataset. - Train/validation/test
-separation. - A fixed Arcon-specific evaluation benchmark. - A
-reproducible LoRA/QLoRA training configuration and rollback plan.
-
-**The objective is not merely to install a generic chatbot. The
-objective is to adapt a capable language foundation to Arcon while
-retaining Arcon's independent cognitive architecture, memory, evidence,
-decision authority and local-first operation.**
+The Tool Execution Engine enables structured, authorized persona changes
+through tool calls, starting with Persona operations as the initial
+integration target. Fine-tuning is optional and must be justified by
+measurable benefits; it is not a prerequisite for Arcon's personality or
+conversational capability.

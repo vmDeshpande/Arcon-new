@@ -1,12 +1,19 @@
 # Cognitive Architecture
 
-Direction (v2): **pretrained foundation model + Arcon-specific fine-tuning +
-independent cognitive architecture.** Selected candidate
-`Qwen/Qwen3-1.7B-Base` (Base, not instruct/chat) is planned for the language
-layer only, subject to LLM-0 validation; it is not implemented or integrated.
-Arcon remains architecturally and cognitively independent, not
-pretrained-weight independent. See `docs/ARCON_CORE_PRINCIPLE_v2.md`,
-`docs/ARCON_ROADMAP_v2.md`, `docs/MODEL_DEVELOPMENT.md`.
+Direction (v2): **Persona-first architecture with a pluggable language engine.**
+The Persona System maintains Arcon's identity, personality, character
+profiles, lore, events, relationships, and governed self-evolution through
+editable files under `src/persona/` — independently of any language model.
+Fine-tuning is optional and is not a prerequisite for Arcon's personality or
+conversational capability. Arcon remains architecturally and cognitively
+independent, not pretrained-weight independent. See
+`docs/ARCON_CORE_PRINCIPLE_v2.md`, `docs/ARCON_ROADMAP_v2.md`,
+`docs/MODEL_DEVELOPMENT.md`, `docs/PERSONA_ARCHITECTURE.md`.
+
+A language model may be used for conversation, instruction interpretation,
+structured proposals, and explanation of cognitive results. It may propose;
+it does not override the Cognition Engine and is not the sole authority.
+Local models are primary; cloud APIs are optional and opt-in.
 
 Implemented cognitive loop (M1–M14c-A):
 

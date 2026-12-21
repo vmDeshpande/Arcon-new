@@ -105,6 +105,11 @@ modified by the test suite.
   bounded conversation history, typed conversational interface; reuses the
   verified shadow-mode serializer/validator/transport. Disabled by default;
   no model is connected to live conversation.
+- `src/persona/` — Persona System: data contracts (`types.ts`), validation
+  (`validation.ts`), templates (`templates.ts`), paths (`paths.ts`),
+  repository (`repository.ts`), proposals (`proposals.ts`), retrieval
+  (`retrieval.ts`), context compiler (`contextCompiler.ts`), unified
+  retrieval (`unifiedRetrieval.ts`), barrel exports (`index.ts`).
 - `src/memory/` — PatternStore (SQLite), WorkingMemory (active cognitive
   workspace), EpisodicMemory (persistent experience history),
   SemanticMemory (evidence-backed candidate knowledge). GoalSystem persists
@@ -144,6 +149,11 @@ Datasets under `datasets/v0.2/`, `datasets/v0.3/`, `datasets/v0.4/`,
 experiment. None of the adapters is production-ready; none demonstrated
 reliable grounded structured proposals (grounded 0/31 across all four on
 the v0.4.1 test split).
+
+**Fine-tuning is optional.** None of the adapters is required for Arcon's
+identity, personality, or conversational capability. The Persona System
+maintains those independently under `src/persona/`. Model adaptation may be
+pursued only when justified by measurable benefits.
 
 Follow `docs/MODEL_DEVELOPMENT.md` and `docs/ARCON_ROADMAP_v2.md` §§11–14;
 do not download checkpoints, create datasets, or start training as part of

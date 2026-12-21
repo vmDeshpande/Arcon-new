@@ -2,9 +2,17 @@
 
 ## Purpose
 
-This is a deliberately small, high-specificity supervised fine-tuning candidate for Arcon's selected Qwen3-1.7B-Base model. It is designed to improve Arcon identity consistency, natural English interaction, architecture accuracy, live-context grounding, uncertainty handling, instruction adherence, and safe proposal communication.
+This is a deliberately small, high-specificity supervised fine-tuning
+candidate for Arcon's selected Qwen3-1.7B-Base model. Fine-tuning is
+optional and is not a prerequisite for Arcon's identity or personality;
+the Persona System maintains those independently under `src/persona/`.
+This dataset is designed to improve Arcon identity consistency, natural
+English interaction, architecture accuracy, live-context grounding,
+uncertainty handling, instruction adherence, and safe proposal
+communication — only if fine-tuning is pursued.
 
-It is not a general-purpose pretraining corpus and it does not attempt to replace the base model's broad language knowledge.
+It is not a general-purpose pretraining corpus and it does not attempt to
+replace the base model's broad language knowledge.
 
 ## Contents
 

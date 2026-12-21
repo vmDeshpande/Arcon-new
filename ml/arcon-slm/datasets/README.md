@@ -1,8 +1,10 @@
 # Arcon pilot bootstrap dataset v0.2.0
 
 Synthetic, human-reviewed pairs for the first Arcon fine-tuning pilot.
-Not a production dataset. No model-generated targets, no private
-conversation history, no chain-of-thought traces.
+Fine-tuning is optional and is not a prerequisite for Arcon's identity or
+personality; the Persona System maintains those independently under
+`src/persona/`. This dataset is not a production dataset. No model-generated
+targets, no private conversation history, no chain-of-thought traces.
 
 ## Composition (74 examples)
 

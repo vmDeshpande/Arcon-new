@@ -27,22 +27,39 @@ Authority boundaries are preserved: the model never calls `Arcon.observe()`, nev
 
 ## 1. Roadmap position
 
-M17 is "Full Arcon language/cognition integration" (roadmap §16). It connects the adapted foundation model, live memory, Cognition Engine, and specialized engines into a complete conversational workflow:
+M17 is "Full Arcon language/cognition integration" (roadmap §16). It connects
+the language model, live memory, Cognition Engine, and specialized engines
+into a complete conversational workflow:
 
 ```
-Human input → input normalization → Arcon Language Model →
+Human input → input normalization → Language Model →
 structured interpretation/plan → Cognition Engine validation →
 memory retrieval and/or authorized tool execution → result/evidence
 validation → response generation → human
 ```
 
+The language model is a replaceable component — it is not Arcon. The Persona
+System under `src/persona/` maintains Arcon's identity, personality, and
+character independently of any language model. Fine-tuning is optional and
+is not a prerequisite for Arcon's personality or conversational capability.
+
 Prerequisite status (from roadmap):
-- LLM-0 (base model research/selection): design level. `Qwen/Qwen3-1.7B-Base` revision `ea980cb0a6c2ae4b936e82123acc929f1cec04c1` is the pinned, cache-verified base candidate used by v0.2/v0.3/v0.4. No fine-tuning required in LLM-0.
-- LLM-1 (Arcon identity/language adaptation): v0.4 experiment complete, verdict `NO_MEANINGFUL_IMPROVEMENT`; v0.2 remains the only adapted reference adapter. None of the adapters demonstrated reliable grounded structured proposals.
-- LLM-2 (structured tool use & multi-step planning): NOT STARTED. No Tool Execution Engine exists in the current runtime.
-- LLM-3 (evaluation, improvement, model governance): NOT STARTED.
-- M14c-F (integrated cognitive Beta): COMPLETE_WITH_LIMITATIONS (see `docs/COGNITIVE_RUNTIME.md`).
-- M16 (grounded language and live context): NOT STARTED. Receptive capability before expressive generation.
+- LLM-0 (pluggable provider architecture): PROPOSED. `Qwen/Qwen3-1.7B-Base`
+  revision `ea980cb0a6c2ae4b936e82123acc929f1cec04c1` is the pinned,
+  cache-verified base candidate used by v0.2/v0.3/v0.4. No fine-tuning
+  required in LLM-0.
+- LLM-1 (Arcon model adaptation): OPTIONAL. v0.4 experiment complete, verdict
+  `NO_MEANINGFUL_IMPROVEMENT`; v0.2 remains the only adapted reference adapter.
+  None of the adapters demonstrated reliable grounded structured proposals.
+  Fine-tuning does not define Arcon's personality and is not mandatory.
+- LLM-2 (Tool Execution Engine): NOT STARTED. No Tool Execution Engine exists
+  in the current runtime.
+- LLM-3 (architecture evaluation): REDESIGNED. Not started.
+- M14c-F (integrated cognitive Beta): COMPLETE_WITH_LIMITATIONS
+  (see `docs/COGNITIVE_RUNTIME.md`).
+- M16 (grounded language): REDESIGNED. Not started. Receptive capability
+  before expressive generation.
+- Persona System: IMPLEMENTED (see `docs/PERSONA_ARCHITECTURE.md`).
 
 **M17 acceptance criteria (roadmap §16):**
 - Fluent English interaction with stable Arcon identity.

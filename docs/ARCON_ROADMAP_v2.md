@@ -5,7 +5,7 @@
 **Roadmap version:** 2.0 (revised)\
 **Date:** 21 December 2026\
 **Repository:** `Arcon-new`\
-**Current milestone:** M14c-F **COMPLETE_WITH_LIMITATIONS** (M14c-E remains BLOCKED); M17 Phase 1 **COMPLETE**; M17 Phase 2 **COMPLETE**; M17 Phase 3 **COMPLETE_WITH_LIMITATIONS**; M17 Production bridge **COMPLETE**; Persona System **IMPLEMENTED** (verified by 950 tests across 56 files); Tool Execution Engine **NOT_STARTED**.
+**Current milestone:** M14c-F **COMPLETE_WITH_LIMITATIONS** (M14c-E remains BLOCKED); M17 Phase 1 **COMPLETE**; M17 Phase 2 **COMPLETE**; M17 Phase 3 **COMPLETE_WITH_LIMITATIONS**; M17 Production bridge **COMPLETE**; Persona System **IMPLEMENTED** (verified by 1021 tests across 64 files); Tool Execution Engine **COMPLETE_WITH_LIMITATIONS** (`src/tools/` + production runtime integration via `src/llm/toolRuntime.ts`, verified by 1021 tests across 64 files; restart recovery and authorization boundaries verified via `tests/llm/proposalLifecycleRestart.test.ts`).
 
 ---
 
@@ -113,7 +113,7 @@ The existing architecture includes:
   runtime never seeds `bundle.goal`, so `propose_subgoal` is unreachable
   from `observe()`). Marker-only behavior is preserved and covered by
   dedicated tests; prerequisites to unblock are listed in
-  `docs/COGNITIVE_RUNTIME.md` §8.
+  `docs/reference/COGNITIVE_RUNTIME.md` §8.
 - M14c-F Integrated cognitive Beta verification: **COMPLETE_WITH_LIMITATIONS**
   --- the complete lifecycle (observation → retrieval/reasoning →
   decision → marker/`DECISION_MADE` → pending registration/evaluation →
@@ -165,8 +165,8 @@ The Persona System under `src/persona/` is implemented and verified:
   `arconLanguageBridge.ts` constructs PersonaContextCompiler behind feature
   flag with safe degradation.
 
-Current test suite: **950 tests across 56 files, all passing**
-(838 pre-existing + 112 Persona-specific added during verification).
+Current test suite: **1021 tests across 64 files, all passing**
+(post-LLM-2; includes Tool Execution Engine, bridge, proposal lifecycle/restart, and Phase 4 failure-path tests).
 
 ---
 
@@ -262,7 +262,7 @@ cannot authorize itself.
 | M15-D | Grounded lexical learning | Small vocabulary from experience | REASSESS |
 | LLM-0 | Pluggable provider architecture | Normalized provider interface, local inference | PROPOSED |
 | LLM-1 | Arcon model adaptation | Optional fine-tuning; not mandatory for identity | OPTIONAL |
-| LLM-2 | Tool Execution Engine | Tool registry, validation, approval, execution | NOT_STARTED |
+| LLM-2 | Tool Execution Engine | Tool registry, validation, approval, execution; production runtime integration | COMPLETE_WITH_LIMITATIONS |
 | M16 | Grounded language | Evidence-grounded responses, persona-consistent | REDESIGNED |
 | LLM-3 | Architecture evaluation | Provider comparison, regression, tool reliability | REDESIGNED |
 | M17 | Full language/cognition integration | Phase 1 COMPLETE; Phase 2 COMPLETE; Phase 3 COMPLETE_WITH_LIMITATIONS | COMPLETE |
@@ -426,7 +426,7 @@ M14c-E instead adds proof tests (`tests/GuardedSubgoalCreation.test.ts`)
 that marker-only behavior holds under valid-parent, missing/completed-parent,
 ineligible, duplicate, contradiction, and Arcon-wiring conditions, and lists
 the subordinate-contract prerequisites needed to unblock creation in
-`docs/COGNITIVE_RUNTIME.md` §8. M14c-F proceeds
+`docs/reference/COGNITIVE_RUNTIME.md` §8. M14c-F proceeds
 with this limitation documented.
 
 ## 10. M14c-F --- Integrated cognitive Beta verification
@@ -704,11 +704,31 @@ must come from actual system context and tools.
 - No material regression in general instruction following or safety.
 - Adapter can be loaded, disabled and rolled back independently.
 
-## 14. LLM-2 --- Tool Execution Engine **NOT_STARTED**
+## 14. LLM-2 --- Tool Execution Engine **COMPLETE_WITH_LIMITATIONS**
 
 **Goal:** Implement model-independent structured tool execution and
 planning architecture so Arcon can perform authorized operations through
-the language model.
+the language model. **Complete** — implemented in `src/tools/` with
+registry, policy, approval, audit, executor, and persona provider
+(`src/tools/providers/persona/`). Production runtime integration is wired
+via `src/llm/toolRuntime.ts` (`createToolRuntime()`) and
+`src/llm/languageInterface.ts` (delegates to `ToolCallBridge` when
+configured).
+
+### Production integration status
+
+| Component | Status | Notes |
+|---|---|---|
+| Tool Execution Engine (`src/tools/`) | IMPLEMENTED | Registry, policy, approval, audit, executor, persona provider |
+| Production composition root | IMPLEMENTED | `src/llm/toolRuntime.ts`, `createToolRuntime()` |
+| LanguageInterface integration | IMPLEMENTED | `converse()` delegates to `ToolCallBridge` when configured |
+| Persistent approval store | IMPLEMENTED | `FileApprovalStore` used in production via composition root |
+| Persona read-only tools | IMPLEMENTED | 7 tools available to model |
+| Persona proposal tools | IMPLEMENTED | 3 tools, inert pending approval; application requires trusted human approval via `applyProposal()` |
+| Proposal persistence | IMPLEMENTED (verified) | `FileProposalStore` production-wired in `createToolRuntime()`; create→restart→recover→approve→apply verified (Test K) |
+| Authorization boundaries | VERIFIED (Test L) | No model-visible approve/apply tool; forbidden IDs denied; model self-approval blocked |
+| Provider compatibility | LIMITATION | Qwen3-1.7B-Base base model does not reliably emit `TOOL_CALL:` format (emitted localized `工具调用:`) |
+| Live model-driven tool execution | NOT VERIFIED | Base model smoke test shows instruction echoing, not reliable tool use |
 
 ### Tool interface
 
@@ -1111,13 +1131,17 @@ Arcon-specific improvements, not maximum parameter count.
 6. Benchmark a small shortlist of base models on the RTX 3050 6GB.
 7. Select and freeze a base-model revision (optional, not mandatory).
 
-### Tool Execution Engine (next major development priority)
+### Tool Execution Engine (IMPLEMENTED)
 
-8. Implement tool registry with typed schemas.
-9. Implement argument validation, permission checks, risk classification.
-10. Implement human approval workflow.
-11. Implement execution isolation, result validation, provenance.
-12. Start with Persona operations as the initial integration target.
+8. Implemented: tool registry with typed schemas (`src/tools/registry.ts`).
+9. Implemented: argument validation, permission checks, risk classification
+   (`src/tools/validation.ts`, `src/tools/policy.ts`).
+10. Implemented: human approval workflow
+   (`src/tools/approval.ts`, `src/tools/executor.ts` approval gate).
+11. Implemented: execution isolation, result validation, provenance
+   (`src/tools/executor.ts`, `src/tools/audit.ts`).
+12. Implemented: Persona operations as the initial integration target
+   (`src/tools/providers/persona/`).
 
 ### Language-model preparation (optional, parallel)
 
@@ -1175,7 +1199,7 @@ turn provisional limits into permanent requirements without measurement.
 
 **M14c-F --- Integrated cognitive Beta verification: COMPLETE_WITH_LIMITATIONS** (M14c-E remains BLOCKED; `propose_subgoal` marker-only). M17 Phase 1 is **COMPLETE**; M17 Phase 2 is **COMPLETE** (smoke-tested against local v0.2 adapter); M17 Phase 3 is **COMPLETE_WITH_LIMITATIONS** (typed EvidenceBundle contract, CognitiveContextProvider, ShadowModeSession wiring, authority boundaries preserved).
 
-**Current next implementation priority: Tool Execution Engine (LLM-2) for persona operations.**
+**Tool Execution Engine (LLM-2) for persona operations: IMPLEMENTED.**
 
 The Tool Execution Engine enables structured, authorized persona changes
 through tool calls, starting with Persona operations as the initial

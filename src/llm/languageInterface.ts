@@ -28,6 +28,8 @@ import type { EvidenceBundle, ReasoningResult } from "../cognition/reasoning/typ
 import type { Goal } from "../cognition/goals/GoalSystem.js";
 import type { CandidateActionType, EvaluatedCandidate } from "../cognition/decision/types.js";
 import type { PersonaContext } from "../persona/contextCompiler.js";
+import type { ToolCallBridge } from "./toolCallBridge.js";
+import type { ToolDefinition } from "../tools/types.js";
 
 import {
   buildCognitiveContext,
@@ -160,9 +162,11 @@ export class LanguageInterface {
   private readonly history: ConversationHistory;
   private readonly configError: string | null;
   private readonly cognitiveContextProvider: CognitiveContextProvider | null;
+  private toolCallBridge: ToolCallBridge | null;
   private modelWorker: ModelWorker | null = null;
   private shadowSession: ShadowModeSession | null = null;
   private repoRoot: string;
+  private toolDefinitions: ToolDefinition[] = [];
 
   constructor(opts?: {
     config?: Partial<LanguageIntegrationConfig> | null;
@@ -173,11 +177,18 @@ export class LanguageInterface {
     /** Optional read-only cognitive context provider. Supplies genuine
      * EvidenceBundle + ReasoningResult without calling Arcon.observe(). */
     cognitiveContextProvider?: CognitiveContextProvider | null;
+    /** Optional tool-calling bridge for production tool execution. When set,
+     * converse() delegates to the bridge for the full tool-calling loop. */
+    toolCallBridge?: ToolCallBridge | null;
+    /** Tool definitions made available to the model in the conversational prompt. */
+    toolDefinitions?: readonly ToolDefinition[] | null;
   }) {
     this.history = opts?.history ?? new ConversationHistory();
     this.repoRoot = opts?.repoRoot ?? process.cwd();
     this.modelWorker = opts?.worker ?? null;
     this.cognitiveContextProvider = opts?.cognitiveContextProvider ?? null;
+    this.toolCallBridge = opts?.toolCallBridge ?? null;
+    this.toolDefinitions = [...(opts?.toolDefinitions ?? [])];
     let resolved: LanguageIntegrationConfig;
     let error: string | null = null;
     try {
@@ -220,6 +231,25 @@ export class LanguageInterface {
       return { state: "idle" as const, running: false, loaded: false, model: this.config.model, loadError: null };
     }
     return this.modelWorker.getStatus();
+  }
+
+  /** Configure the model-visible tool definitions. These are passed to the
+   * conversational prompt builder so the model can see available tools.
+   * Callable only through the trusted application boundary. */
+  setToolDefinitions(definitions: readonly ToolDefinition[]): void {
+    this.toolDefinitions = [...definitions];
+  }
+
+  /** Inject the tool-calling bridge into this LanguageInterface. Enables
+   * the full tool-calling loop in converse(). Callable only through the
+   * trusted application boundary. */
+  setToolCallBridge(bridge: ToolCallBridge): void {
+    this.toolCallBridge = bridge;
+  }
+
+  /** Get the currently configured tool definitions (read-only copy). */
+  getToolDefinitions(): readonly ToolDefinition[] {
+    return [...this.toolDefinitions];
   }
 
   /**
@@ -314,7 +344,43 @@ export class LanguageInterface {
       };
     }
 
-    // Phase 2: connect through the persistent Python model worker.
+    // When a ToolCallBridge is configured, delegate to it for the full
+    // tool-calling loop. The bridge calls converseDirect() internally to
+    // avoid recursion. Store the final assistant response after the bridge
+    // returns so intermediate tool-call responses are not persisted.
+    if (this.toolCallBridge) {
+      const response = await this.toolCallBridge.converse(request);
+      const assistantAdded = this.history.addMessage(
+        request.conversationId,
+        "assistant",
+        response.content,
+      );
+      if (assistantAdded.reason === "invalid_message") {
+        addLimitation(limitations, "Assistant response was not recorded: invalid message.");
+      }
+      return response;
+    }
+
+    return this.converseDirect(request, userMessageId, limitations);
+  }
+
+  /**
+   * Direct conversational model call without tool-calling delegation.
+   * Used by ToolCallBridge for initial and follow-up turns to avoid
+   * infinite recursion through converse().
+   * Public for ToolCallBridge internal use; application code should call
+   * converse() instead.
+   *
+   * @param storeInHistory - When false, the assistant response is not
+   *   appended to conversation history. Used by ToolCallBridge for
+   *   intermediate turns so only the final response is stored.
+   */
+  async converseDirect(
+    request: ConversationRequest,
+    userMessageId: string,
+    limitations: string[],
+    storeInHistory = true,
+  ): Promise<ConversationResponse> {
     // Lazily create and start the worker on first inference request.
     try {
       const worker = await this.ensureModelWorker();
@@ -390,6 +456,7 @@ export class LanguageInterface {
         maxHistoryTurns: 10,
         ...(cognitiveContextSerialized !== null ? { cognitiveContext: cognitiveContextSerialized } : {}),
         ...(personaContextSerialized !== null ? { personaContext: personaContextSerialized } : {}),
+        ...(this.toolDefinitions.length > 0 ? { tools: this.toolDefinitions } : {}),
       });
 
       // Run inference through the transport. The worker serializes requests,
@@ -436,14 +503,17 @@ export class LanguageInterface {
       }
 
       // Successful generation: append the assistant message to history only
-      // after validation passes.
-      const assistantAdded = this.history.addMessage(
-        request.conversationId,
-        "assistant",
-        result.text,
-      );
-      if (assistantAdded.reason === "invalid_message") {
-        addLimitation(limitations, "Assistant response was not recorded: invalid message.");
+      // after validation passes. When storeInHistory is false (bridge
+      // intermediate turns), skip storage so only the final response is kept.
+      if (storeInHistory) {
+        const assistantAdded = this.history.addMessage(
+          request.conversationId,
+          "assistant",
+          result.text,
+        );
+        if (assistantAdded.reason === "invalid_message") {
+          addLimitation(limitations, "Assistant response was not recorded: invalid message.");
+        }
       }
 
       return {

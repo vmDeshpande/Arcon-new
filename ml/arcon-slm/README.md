@@ -83,8 +83,8 @@ npx tsx ml/arcon-slm/experiments/run_shadow_scenarios.ts
 
 TypeScript side: `src/llm/adapter.ts` (serializer + validator +
 `ShadowModeSession`, disabled by default) and `src/llm/transport.ts`
-(`NdjsonModelTransport`). See `docs/MODEL_DEVELOPMENT.md` and
-`docs/LANGUAGE_INTEGRATION.md` for measured results — the pilot adapters are
+(`NdjsonModelTransport`). See `../docs/experiments/llm/MODEL_DEVELOPMENT.md` and
+`../docs/guides/LANGUAGE_INTEGRATION.md` for measured results — the pilot adapters are
 experimental and must not be promoted as-is.
 
 ## Dataset version distinction

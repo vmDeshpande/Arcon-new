@@ -3,9 +3,9 @@
 > **Historical report (retained unchanged below).** Written before M14
 > implementation and before roadmap v2. Statements here about M13 defects,
 > test counts, and the Report B M14 blueprint describe that point in time and
-> are superseded where they conflict with `docs/BETA_STATUS.md`,
-> `docs/TESTING.md`, `docs/ARCON_CORE_PRINCIPLE_v2.md`, and
-> `docs/ARCON_ROADMAP_v2.md` (M14a/M14b/M14c-A delivered; M14c-B next;
+> are superseded where they conflict with `../archive/BETA_STATUS.md`,
+> `../testing/TESTING.md`, `../ARCON_CORE_PRINCIPLE_v2.md`, and
+> `../ARCON_ROADMAP_v2.md` (M14a/M14b/M14c-A delivered; M14c-B next;
 > pretrained foundation model `Qwen/Qwen3-1.7B-Base` permitted as the planned
 > language component under LLM-0–LLM-3). Do not implement M14c-B from the
 > Report B blueprint without checking the v2 roadmap and current code.
@@ -455,12 +455,12 @@ This violates the established pattern in Arcon (e.g., ConceptFormation runs in i
 
 | Document | Status | Issues |
 |----------|--------|--------|
-| `docs/ARCHITECTURE.md` | Updated for M13 | Comprehensive; includes data flow, lifecycle, integration |
-| `docs/COGNITIVE_ARCHITECTURE.md` | Updated for M13 | Added §12 with full module descriptions |
-| `docs/BETA_STATUS.md` | Updated for M13 | **Incorrect test count**: claims 295 passing, 2 EBUSY failures. Actual: 293 passing, 3 failures (Parity timeout is 3rd) |
-| `docs/TESTING.md` | Updated for M13 | Test table updated; verified results section updated |
-| `docs/DEVELOPMENT.md` | **NOT updated** | Missing M13 modules in source layout; missing constructor options |
-| `docs/RESEARCH.md` | Not checked | — |
+| `../architecture/ARCHITECTURE.md` | Updated for M13 | Comprehensive; includes data flow, lifecycle, integration |
+| `../architecture/COGNITIVE_ARCHITECTURE.md` | Updated for M13 | Added §12 with full module descriptions |
+| `../archive/BETA_STATUS.md` | Updated for M13 | **Incorrect test count**: claims 295 passing, 2 EBUSY failures. Actual: 293 passing, 3 failures (Parity timeout is 3rd) |
+| `../testing/TESTING.md` | Updated for M13 | Test table updated; verified results section updated |
+| `../development/DEVELOPMENT.md` | **NOT updated** | Missing M13 modules in source layout; missing constructor options |
+| `../experiments/other/RESEARCH.md` | Not checked | — |
 | `README.md` | **NOT updated** | Still shows 189 tests, Beta 1-4 only; no mention of Goals/Motivation |
 
 **Finding:** Three documentation files not updated for M13. BETA_STATUS.md has incorrect failure count.

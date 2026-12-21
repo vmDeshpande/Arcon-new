@@ -4,7 +4,7 @@
 // Plain TypeScript data structures: serializable, model-independent,
 // tokenizer-independent, and free of Python inference infrastructure.
 //
-// Architectural rule (see docs/LANGUAGE_ARCHITECTURE.md):
+// Architectural rule (see ../docs/architecture/LANGUAGE_ARCHITECTURE.md):
 //   Language records reference existing cognitive identifiers
 //   (observations, concepts, episodes, evidence) but never duplicate
 //   authoritative semantic facts or become an independent source of truth.

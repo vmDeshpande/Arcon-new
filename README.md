@@ -12,16 +12,16 @@ A local-first AI architecture built around persistent identity, cognitive memory
   <img alt="Deployment" src="https://img.shields.io/badge/deployment-local--first-16865b?style=flat-square">
   <img alt="Runtime" src="https://img.shields.io/badge/runtime-TypeScript-3178c6?style=flat-square">
   <img alt="Status" src="https://img.shields.io/badge/status-experimental-d99026?style=flat-square">
-  <img alt="Tests" src="https://img.shields.io/badge/tests-950%20passing-2f9d62?style=flat-square">
+  <img alt="Tests" src="https://img.shields.io/badge/tests-1021%20passing-2f9d62?style=flat-square">
   <img alt="Last commit" src="https://img.shields.io/github/last-commit/vmDeshpande/Arcon-new?style=flat-square">
   <a href="https://github.com/vmDeshpande/Arcon-new/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/vmDeshpande/Arcon-new?style=social"></a>
 </p>
 
 <p>
   <a href="docs/ARCON_ROADMAP_v2.md"><strong>Roadmap</strong></a> ·
-  <a href="docs/ARCHITECTURE.md"><strong>Architecture</strong></a> ·
-  <a href="docs/PERSONA_ARCHITECTURE.md"><strong>Persona System</strong></a> ·
-  <a href="docs/DEVELOPMENT.md"><strong>Development Guide</strong></a> ·
+  <a href="docs/architecture/ARCHITECTURE.md"><strong>Architecture</strong></a> ·
+  <a href="docs/architecture/PERSONA_ARCHITECTURE.md"><strong>Persona System</strong></a> ·
+  <a href="docs/development/DEVELOPMENT.md"><strong>Development Guide</strong></a> ·
   <a href="https://github.com/vmDeshpande/Arcon-new/issues"><strong>Issues</strong></a>
 </p>
 
@@ -84,7 +84,8 @@ Fine-tuning remains an optional optimization for measurable model-specific impro
 
 ## Architecture At A Glance
 
-This is the target architecture. The Tool Execution Engine and full provider/RAG capabilities are still under development.
+This is the target architecture. The Tool Execution Engine is implemented
+in `src/tools/` with the Persona system as its first tool provider.
 
 ```mermaid
 flowchart TB
@@ -122,7 +123,7 @@ flowchart TB
 | **Persona Context Compiler** | Builds bounded, relevant, provenance-preserving context for an interaction. |
 | **Language Interface** | Connects persona/cognitive context to a model-independent language boundary. |
 | **LLM Adapter** | Normalizes communication with a configured provider and its supported capabilities. |
-| **Tool Execution Engine** | **Planned:** validates structured requests, checks permissions, obtains approval, executes allowlisted tools, and records results. |
+| **Tool Execution Engine** | **Implemented:** `src/tools/` validates structured requests, checks permissions, obtains approval, executes allowlisted tools, and records results in an append-only audit log. Persona is the first tool provider. |
 | **Cognition Governance** | Retains authority over evidence evaluation, decisions, permissions, and controlled changes. The LLM cannot authorize itself. |
 
 ## Core Systems
@@ -133,9 +134,9 @@ The Persona System is a persistent application subsystem, not just a system prom
 
 The current implementation includes file-backed storage, schema validation, deterministic retrieval, a bounded context compiler, and a governed change service.
 
-**Current boundary:** changes can be proposed and applied through the human-approved service. Model-driven tool execution is not implemented, and pending proposals are currently held in memory.
+**Current boundary:** changes can be proposed through structured persona tools and applied through the human-approved service. Model-driven tool execution is implemented in `src/tools/`; pending proposals are persisted via `FileProposalStore` (append-only JSONL).
 
-Read the [Persona Architecture](docs/PERSONA_ARCHITECTURE.md).
+Read the [Persona Architecture](docs/architecture/PERSONA_ARCHITECTURE.md).
 
 ### 🧠 Cognitive System — How Arcon Processes Information
 
@@ -151,7 +152,7 @@ The Cognition Engine owns Arcon's cognitive state and evidence:
 
 These systems retain their own storage, lifecycle, and provenance. RAG can retrieve from them, but does not replace them.
 
-See [Cognitive Architecture](docs/COGNITIVE_ARCHITECTURE.md) and [Cognitive Runtime](docs/COGNITIVE_RUNTIME.md).
+See [Cognitive Architecture](docs/architecture/COGNITIVE_ARCHITECTURE.md) and [Cognitive Runtime](docs/reference/COGNITIVE_RUNTIME.md).
 
 ### 🔎 Unified Retrieval and RAG
 
@@ -182,11 +183,14 @@ The Language Interface separates Arcon's architecture from a particular LLM.
 
 Providers must explicitly support the capabilities Arcon needs, such as structured output or tool calling. Unsupported providers should remain in chat-only mode. The language integration feature flag is **OFF by default**; no experimental adapter is promoted to production.
 
-See [Language Integration](docs/LANGUAGE_INTEGRATION.md) and [Model Development](docs/MODEL_DEVELOPMENT.md).
+See [Language Integration](docs/guides/LANGUAGE_INTEGRATION.md) and [Model Development](docs/experiments/llm/MODEL_DEVELOPMENT.md).
 
-### ⚙️ Tool Execution Engine — Next Major Workstream
+### ⚙️ Tool Execution Engine — Implemented
 
-The next major engineering priority is a reusable, model-independent Tool Execution Engine. The first integration target is Persona: read identity, search lore and events, inspect relationships, and submit structured proposals for personality or character changes.
+The Tool Execution Engine (`src/tools/`) is a reusable, model-independent
+engine for controlled tool execution. The Persona system is its first tool
+provider: read identity, search lore and events, inspect relationships, and
+submit structured proposals for personality or character changes.
 
 ```text
 LLM tool request
@@ -204,7 +208,12 @@ Result validation, provenance, and audit
 Tool result returned to the LLM
 ```
 
-The engine does **not** exist yet. The current Persona change service is not a model-facing tool executor. The LLM will never be able to approve its own actions or obtain unrestricted filesystem or shell access.
+The engine enforces authority boundaries: the model principal cannot
+self-approve or bypass policy. Only read-only, permission-free tools are
+executable by the model principal. Human/system principals may be granted
+capabilities through the trusted `grantCapability`/`revokeCapability`
+boundary. The LLM will never be able to approve its own actions or obtain
+unrestricted filesystem or shell access.
 
 ## What Exists Today
 
@@ -224,7 +233,7 @@ The table distinguishes implemented foundations from planned capabilities.
 | Persona self-evolution | Human-approved proposal and change service implemented |
 | M17 Language Interface and production bridge | Implemented with limitations; feature flag OFF by default |
 | Full unified semantic/vector RAG | Not implemented |
-| Persistent pending Persona proposals | Not implemented |
+| Persistent pending Persona proposals | Implemented (`FileProposalStore` append-only JSONL + `MemoryProposalStore`) |
 | Persona deletion operation | Not implemented |
 | Time-based stale-context rejection | Incomplete |
 | Multi-provider LLM support | Not implemented as a complete provider system |
@@ -233,11 +242,11 @@ The table distinguishes implemented foundations from planned capabilities.
 ### Current Verification
 
 <p>
-  <img alt="Verified tests" src="https://img.shields.io/badge/verified%20tests-950%20passing-2f9d62?style=flat-square">
-  <img alt="Test files" src="https://img.shields.io/badge/test%20files-56-3178c6?style=flat-square">
+  <img alt="Verified tests" src="https://img.shields.io/badge/verified%20tests-1021%20passing-2f9d62?style=flat-square">
+  <img alt="Test files" src="https://img.shields.io/badge/test%20files-64-3178c6?style=flat-square">
 </p>
 
-The latest reported full suite contains **950 passing tests across 56 files**. See [Testing](docs/TESTING.md) for the test strategy and recorded verification details.
+The latest reported full suite contains **1021 passing tests across 64 files**. See [Testing](docs/testing/TESTING.md) for the test strategy and recorded verification details.
 
 ## Technology Stack
 
@@ -324,12 +333,12 @@ Arcon-new/
 
 Arcon's direction is **Persona-first, cognition-governed, and model-independent**.
 
-The next major workstream is the **Tool Execution Engine**, beginning with Persona operations:
+The **Tool Execution Engine** is implemented (`src/tools/`), beginning with Persona operations:
 
-1. Build a reusable execution and authorization core.
-2. Connect Persona operations through structured, validated tool calls.
-3. Expand retrieval across cognitive and persona sources.
-4. Improve evidence-grounded, persona-consistent conversation.
+1. Built a reusable execution and authorization core.
+2. Connected Persona operations through structured, validated tool calls.
+3. Expanded retrieval across cognitive and persona sources.
+4. Improved evidence-grounded, persona-consistent conversation.
 5. Add provider adapters according to demonstrated capability needs.
 6. Develop more advanced, governed self-evolution and additional tools.
 
@@ -343,15 +352,15 @@ See the [Development Roadmap](docs/ARCON_ROADMAP_v2.md) for dependencies and sta
 |---|---|
 | [Core Principle](docs/ARCON_CORE_PRINCIPLE_v2.md) | Governing principles: independence, local-first operation, and cognitive authority |
 | [Development Roadmap](docs/ARCON_ROADMAP_v2.md) | Direction, milestones, dependencies, and status |
-| [System Architecture](docs/ARCHITECTURE.md) | High-level components, responsibilities, and data flow |
-| [Cognitive Architecture](docs/COGNITIVE_ARCHITECTURE.md) | Cognitive lifecycle, memory, reasoning, and decisions |
-| [Cognitive Runtime](docs/COGNITIVE_RUNTIME.md) | Runtime integration, M14c status, and authority boundaries |
-| [Persona Architecture](docs/PERSONA_ARCHITECTURE.md) | Identity, personality, lore, relationships, and controlled evolution |
-| [Language Architecture](docs/LANGUAGE_ARCHITECTURE.md) | M15-A/B contracts, data governance, and provenance |
-| [Language Integration](docs/LANGUAGE_INTEGRATION.md) | Language Interface, model worker, context bridge, and M17 |
-| [Model Development](docs/MODEL_DEVELOPMENT.md) | Model experiments, evaluation, adapters, and optional fine-tuning |
-| [Development Guide](docs/DEVELOPMENT.md) | Setup, configuration, commands, and contributor workflow |
-| [Testing Guide](docs/TESTING.md) | Test suites, verification, and known limitations |
+| [System Architecture](docs/architecture/ARCHITECTURE.md) | High-level components, responsibilities, and data flow |
+| [Cognitive Architecture](docs/architecture/COGNITIVE_ARCHITECTURE.md) | Cognitive lifecycle, memory, reasoning, and decisions |
+| [Cognitive Runtime](docs/reference/COGNITIVE_RUNTIME.md) | Runtime integration, M14c status, and authority boundaries |
+| [Persona Architecture](docs/architecture/PERSONA_ARCHITECTURE.md) | Identity, personality, lore, relationships, and controlled evolution |
+| [Language Architecture](docs/architecture/LANGUAGE_ARCHITECTURE.md) | M15-A/B contracts, data governance, and provenance |
+| [Language Integration](docs/guides/LANGUAGE_INTEGRATION.md) | Language Interface, model worker, context bridge, and M17 |
+| [Model Development](docs/experiments/llm/MODEL_DEVELOPMENT.md) | Model experiments, evaluation, adapters, and optional fine-tuning |
+| [Development Guide](docs/development/DEVELOPMENT.md) | Setup, configuration, commands, and contributor workflow |
+| [Testing Guide](docs/testing/TESTING.md) | Test suites, verification, and known limitations |
 | [Documentation Index](docs/README.md) | Complete documentation map |
 
 ## Contributing
@@ -364,7 +373,7 @@ Arcon is an evolving research and engineering project. Before changing a subsyst
 4. Keep model-generated proposals separate from deterministic authorization.
 5. Add tests for new behavior and preserve evidence provenance.
 
-For setup and development conventions, see the [Development Guide](docs/DEVELOPMENT.md).
+For setup and development conventions, see the [Development Guide](docs/development/DEVELOPMENT.md).
 
 ## Repository Resources
 

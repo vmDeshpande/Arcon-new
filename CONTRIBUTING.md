@@ -12,8 +12,8 @@ welcome, but they must respect the project's governing architecture:
 2. Read the [Core Principle](docs/ARCON_CORE_PRINCIPLE_v2.md).
 3. Read the [Roadmap](docs/ARCON_ROADMAP_v2.md) and its dependencies.
 4. Read the relevant architecture documentation
-   (`docs/ARCHITECTURE.md`, `docs/PERSONA_ARCHITECTURE.md`,
-   `docs/COGNITIVE_ARCHITECTURE.md`).
+   (`docs/architecture/ARCHITECTURE.md`, `docs/architecture/PERSONA_ARCHITECTURE.md`,
+   `docs/architecture/COGNITIVE_ARCHITECTURE.md`).
 5. Review existing issues and ongoing work to avoid duplication.
 
 ## Development Setup

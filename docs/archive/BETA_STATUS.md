@@ -4,7 +4,7 @@
 
 **M1–M13, M14a, M14b, and M14c-A–D complete. M14c-E BLOCKED. M14c-F COMPLETE_WITH_LIMITATIONS.** Next milestone: M15-A (language architecture and data contracts, definitions only; no neural training). M17 Phase 1 COMPLETE; M17 Phase 2 NOT STARTED — no language model is integrated into live conversations.
 
-Authoritative direction: `docs/ARCON_CORE_PRINCIPLE_v2.md` + `docs/ARCON_ROADMAP_v2.md` — pretrained foundation model (`Qwen/Qwen3-1.7B-Base`, Base checkpoint) + Arcon-specific fine-tuning + independent cognitive architecture. The language model is **planned only** (LLM-0 validation pending): not downloaded, fine-tuned, or integrated into live conversation, and no identity/capabilities are claimed for it. See `docs/MODEL_DEVELOPMENT.md` and `docs/LANGUAGE_INTEGRATION.md`. Historical milestone sections below retain their as-delivered wording (e.g. M14b "no LLM/SLM or pretrained anything" describes M14b itself); the v2 direction does not retroactively change them.
+Authoritative direction: `../ARCON_CORE_PRINCIPLE_v2.md` + `../ARCON_ROADMAP_v2.md` — pretrained foundation model (`Qwen/Qwen3-1.7B-Base`, Base checkpoint) + Arcon-specific fine-tuning + independent cognitive architecture. The language model is **planned only** (LLM-0 validation pending): not downloaded, fine-tuned, or integrated into live conversation, and no identity/capabilities are claimed for it. See `../experiments/llm/MODEL_DEVELOPMENT.md` and `../guides/LANGUAGE_INTEGRATION.md`. Historical milestone sections below retain their as-delivered wording (e.g. M14b "no LLM/SLM or pretrained anything" describes M14b itself); the v2 direction does not retroactively change them.
 
 ## Status
 
@@ -285,7 +285,7 @@ missing `pattern_transitions` table creation in PatternStore (pre-M13) and
 a stale pre-M13 Working Memory entry-count assertion. Both primaries are
 fixed and cleanup now retries directory removal; the earlier claim that
 "test logic passes" for those two tests was incorrect. No M13 regression
-remains open; see `docs/TESTING.md`.
+remains open; see `../testing/TESTING.md`.
 
 ## Milestone 14a — Evidence Retrieval & Reasoning Engine (implemented)
 
@@ -333,7 +333,7 @@ details with a discriminated union keyed by `kind`, prioritised goal-recorded
 semantic evidence, hardened episode/concept-expansion failure handling, and
 added consistent request/engine input validation. `npx tsc --noEmit` still
 fails repo-wide on the pre-existing configuration class (638 errors);
-M14a sources add no semantic type errors. See `docs/TESTING.md`.
+M14a sources add no semantic type errors. See `../testing/TESTING.md`.
 
 ## Milestone 14b — Decision System & Outcome Evaluator (implemented)
 
@@ -402,7 +402,7 @@ reports 673 pre-existing
 configuration-class errors repo-wide (TS1295/TS1287 and related strict-mode
 debt in untouched modules) and **zero semantic errors in M14b sources/tests**
 outside that config class; the project typecheck does not pass and unrelated
-TS debt was not fixed. See `docs/TESTING.md`.
+TS debt was not fixed. See `../testing/TESTING.md`.
 
 Explicitly not implemented in M14b (as delivered): `Arcon.observe()` integration, scheduling,
 action execution of any kind, persistence of decisions/outcomes, automatic
@@ -422,4 +422,4 @@ or evaluate outcomes at runtime; those remain later M14c phases. Verified:
 tests; `npx tsc --noEmit --skipLibCheck` reports 701 pre-existing
 configuration-class errors repo-wide and zero semantic errors in M14c-A
 sources/tests (full-suite re-run deferred because it rewrites tracked
-test database artifacts; see `docs/TESTING.md`).
+test database artifacts; see `../testing/TESTING.md`).

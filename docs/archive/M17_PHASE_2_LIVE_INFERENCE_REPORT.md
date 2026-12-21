@@ -96,7 +96,7 @@ This caused `chat` requests to return `NameError` before the fix.
 ## Known limitations
 
 - Feature flag defaults OFF; explicit enablement required. No adapter promoted to production.
-- v0.2 is the recommended experimental reference adapter; not production-ready (grounded 0/31 on v0.4.1 test split per `docs/MODEL_DEVELOPMENT.md`).
+- v0.2 is the recommended experimental reference adapter; not production-ready (grounded 0/31 on v0.4.1 test split per `../experiments/llm/MODEL_DEVELOPMENT.md`).
 - No Tool Execution Engine (LLM-2) — structured tool proposals cannot be executed yet.
 - No conversational metrics/evaluation harness (LLM-3 not started).
 - Model-selection runtime config: adapter path resolved at transport construction time.

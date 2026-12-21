@@ -18,8 +18,9 @@ Before opening an issue:
 1. Search existing issues to see if the problem has already been
    reported or discussed.
 2. Read the relevant documentation under `docs/`, especially
-   `ARCHITECTURE.md`, `PERSONA_ARCHITECTURE.md`, `COGNITIVE_ARCHITECTURE.md`,
-   and `TESTING.md`.
+    `docs/architecture/ARCHITECTURE.md`, `docs/architecture/PERSONA_ARCHITECTURE.md`,
+    `docs/architecture/COGNITIVE_ARCHITECTURE.md`,
+    and `docs/testing/TESTING.md`.
 3. Try reproducing the issue against the current `main` branch.
 
 ### Feature Requests

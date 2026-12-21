@@ -261,7 +261,7 @@ The serialized `CognitiveContext` (553 bytes) contained:
 
 ### Verdict: PASS_WITH_LIMITATIONS
 
-Evidence IDs, provenance, timestamps, and observation correlation are preserved through the serialization pipeline. However, goals, evaluated candidates, and reasoning results are not supplied by any runtime caller, so they are always empty arrays. The model's ability to use the supplied evidence for grounding is limited by adapter quality (v0.2 is not production-ready per `docs/MODEL_DEVELOPMENT.md`).
+Evidence IDs, provenance, timestamps, and observation correlation are preserved through the serialization pipeline. However, goals, evaluated candidates, and reasoning results are not supplied by any runtime caller, so they are always empty arrays. The model's ability to use the supplied evidence for grounding is limited by adapter quality (v0.2 is not production-ready per `../experiments/llm/MODEL_DEVELOPMENT.md`).
 
 ---
 
@@ -340,7 +340,7 @@ npx tsc --noEmit --skipLibCheck
 | `ReasoningResult[]` always empty | Medium | No caller passes reasoning results from `ReasoningEngine`. |
 | `deterministicAgreement` always `null` | Low (by design) | No correlated `DecisionResult` available through `LanguageInterface` boundary. Valid only when a caller supplies a correlated `deterministicCandidateType`. |
 | Shadow records in-memory only | Low | `ShadowModeSession.log` is not persisted; lost on process restart. Max 100 entries, oldest evicted. |
-| v0.2 adapter not production-ready | High | Per `docs/MODEL_DEVELOPMENT.md`: grounded 0/31, produces invalid intention types (`followed_by`), repetitive output. Not suitable for production use without further adaptation (LLM-1/LLM-2). |
+| v0.2 adapter not production-ready | High | Per `../experiments/llm/MODEL_DEVELOPMENT.md`: grounded 0/31, produces invalid intention types (`followed_by`), repetitive output. Not suitable for production use without further adaptation (LLM-1/LLM-2). |
 | No live test harness for repeated verification | Medium | Verification was done via ad-hoc script; no committed test runs against the real Python worker (tests mock `modelWorker.js`). |
 
 ### Blockers for full M17 integration

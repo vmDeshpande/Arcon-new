@@ -9,7 +9,7 @@ database access.
 Standalone NDJSON worker exposing feature extraction and acoustic event
 segmentation to the Arcon TypeScript runtime. Feature extraction uses NumPy
 (`requirements.txt`); segmentation is pure Python. This worker is unrelated
-to the planned foundation-model work (`docs/MODEL_DEVELOPMENT.md`,
+to the planned foundation-model work (`../docs/experiments/llm/MODEL_DEVELOPMENT.md`,
 LLM-0–LLM-3); no model training or inference code exists in this directory.
 
 ## Setup

@@ -24,6 +24,7 @@ import {
   validatePersonaChangeProposal,
   validateRelationship,
 } from "./validation.js";
+import type { ProposalStore } from "./proposalStore.js";
 import type {
   CharacterRelationship,
   LoreDocument,
@@ -108,12 +109,55 @@ const SUPPORTED_STATUSES = new Set([
 export class PersonaChangeService {
   private readonly repository: PersonaRepository;
   private readonly now: () => number;
+  private readonly store: ProposalStore | null;
   private readonly proposals = new Map<string, PersonaChangeProposal>();
   private readonly approvals = new Map<string, PersonaApproval>();
 
-  constructor(repository: PersonaRepository, options: { now?: () => number } = {}) {
+  constructor(
+    repository: PersonaRepository,
+    options: { now?: () => number; store?: ProposalStore | null } = {},
+  ) {
     this.repository = repository;
     this.now = options.now ?? Date.now;
+    this.store = options.store ?? null;
+    if (this.store) {
+      for (const proposal of this.store.listProposals()) {
+        this.proposals.set(proposal.proposalId, proposal);
+      }
+      for (const approval of this.store.listApprovals()) {
+        this.approvals.set(approval.approvalId, approval);
+      }
+      // Reconcile persisted state against change-history evidence: a proposal
+      // whose Persona mutation and apply history were committed but whose
+      // `applied` status was not persisted (crash window) must be recovered as
+      // applied, not silently reconstructed as pending.
+      this.reconcilePersistedProposals();
+    }
+  }
+
+  /** Write a proposal snapshot back to the store, preserving ID and provenance. */
+  private persistProposal(proposal: PersonaChangeProposal): void {
+    this.store?.saveProposal(proposal);
+  }
+
+  /**
+   * Recover proposals whose status lags the change history. Only moves a
+   * pending proposal forward to `applied` when the repository already records
+   * an apply for it; never downgrades a terminal state and never mutates the
+   * Persona store. Idempotent.
+   */
+  private reconcilePersistedProposals(): void {
+    const history = this.repository.getChangeHistory();
+    for (const proposal of this.proposals.values()) {
+      if (proposal.status !== "pending_human_approval") continue;
+      const applied = history.entries.some(
+        (entry) => entry.proposalId === proposal.proposalId && entry.changeType === "apply",
+      );
+      if (applied) {
+        proposal.status = "applied";
+        this.persistProposal(proposal);
+      }
+    }
   }
 
   createProposal(input: CreateProposalInput): ProposalValidationResult {
@@ -141,6 +185,7 @@ export class PersonaChangeService {
     const validation = this.validateProposal(proposal);
     if (!validation.ok) return { ok: false, proposal: null, errors: validation.errors };
     this.proposals.set(proposal.proposalId, proposal);
+    this.store?.saveProposal(proposal);
     return { ok: true, proposal, errors: [] };
   }
 
@@ -331,6 +376,36 @@ export class PersonaChangeService {
     if (expiresAt !== null && (!Number.isFinite(expiresAt) || expiresAt < approvedAt)) {
       return { ok: false, approval: null, error: "expiresAt must be null or a finite timestamp after approvedAt." };
     }
+
+    // Immutable approvals: an existing decision cannot be silently replaced.
+    const existing = this.approvals.get(proposalId);
+    if (existing) {
+      const sameDecision =
+        existing.approvedBy === input.approver.trim() &&
+        existing.approvalKind === "human" &&
+        existing.scope === "persona_change" &&
+        (existing.expiresAt ?? null) === (expiresAt ?? null);
+      if (sameDecision) {
+        // Idempotent duplicate from the same principal with the same decision.
+        return { ok: true, approval: existing, error: null };
+      }
+      return {
+        ok: false,
+        approval: null,
+        error: `Conflicting approval: proposal ${proposalId} already has a decision from "${existing.approvedBy}" at ${existing.approvedAt}; a different or changed decision cannot replace it.`,
+      };
+    }
+
+    // New approval: reject if the proposal is no longer valid/stale.
+    const revalidation = this.validateProposal(proposal);
+    if (!revalidation.ok) {
+      return {
+        ok: false,
+        approval: null,
+        error: `Proposal is stale or invalid and cannot be newly approved: ${revalidation.errors.join(" ")}`,
+      };
+    }
+
     const approval: PersonaApproval = {
       approvalId: input.approvalId ?? `appr_${randomUUID()}`,
       proposalId,
@@ -342,6 +417,7 @@ export class PersonaChangeService {
       ...(input.note !== undefined ? { note: input.note } : {}),
     };
     this.approvals.set(proposalId, approval);
+    this.store?.saveApproval(approval);
     return { ok: true, approval, error: null };
   }
 
@@ -369,6 +445,7 @@ export class PersonaChangeService {
     const revalidation = this.validateProposal(proposal);
     if (!revalidation.ok) {
       proposal.status = "rejected_stale";
+      this.persistProposal(proposal);
       return { ok: false, proposal, change: null, record: null, error: `Stale or invalid proposal: ${revalidation.errors.join(" ")}` };
     }
 
@@ -377,6 +454,7 @@ export class PersonaChangeService {
     );
     if (existing) {
       proposal.status = "applied";
+      this.persistProposal(proposal);
       return { ok: false, proposal, change: existing, record: null, error: "Proposal has already been applied." };
     }
 
@@ -417,10 +495,12 @@ export class PersonaChangeService {
     }
     if (!result.ok) {
       proposal.status = "rejected_stale";
+      this.persistProposal(proposal);
       return { ok: false, proposal, change: null, record: null, error: result.error ?? "Apply failed." };
     }
 
     proposal.status = "applied";
+    this.persistProposal(proposal);
     return {
       ok: true,
       proposal,
@@ -464,6 +544,7 @@ export class PersonaChangeService {
       ...(input.note !== undefined ? { note: input.note } : {}),
     };
     this.approvals.set(changeId, approval);
+    this.store?.saveApproval(approval);
     return { ok: true, approval, error: null };
   }
 

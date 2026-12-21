@@ -34,10 +34,10 @@ def ex(i, cat, split, user, assistant, source, provenance, method="human_authore
 
 
 D = "authoritative_document"
-DOC_CORE = "docs/ARCON_CORE_PRINCIPLE_v2.md"
-DOC_ROAD = "docs/ARCON_ROADMAP_v2.md"
-DOC_MODEL = "docs/MODEL_DEVELOPMENT.md"
-DOC_COG = "docs/COGNITIVE_ARCHITECTURE.md"
+DOC_CORE = "../../docs/ARCON_CORE_PRINCIPLE_v2.md"
+DOC_ROAD = "../../docs/ARCON_ROADMAP_v2.md"
+DOC_MODEL = "../../docs/experiments/llm/MODEL_DEVELOPMENT.md"
+DOC_COG = "../../docs/architecture/COGNITIVE_ARCHITECTURE.md"
 SYN = "synthetic_scenario"
 SYNP = "synthetic_generated"
 

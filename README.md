@@ -7,7 +7,7 @@
 A local-first AI architecture built around persistent identity, cognitive memory, evidence-grounded reasoning, and replaceable language models.
 
 <p>
-  <a href="LICENSE"><img alt="License" src="https://img.shields.io/github/license/vmDeshpande/Arcon-new?style=flat-square"></a>
+  <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-blue.svg?style=flat-square"></a>
   <img alt="Architecture" src="https://img.shields.io/badge/architecture-persona--first-7957d5?style=flat-square">
   <img alt="Deployment" src="https://img.shields.io/badge/deployment-local--first-16865b?style=flat-square">
   <img alt="Runtime" src="https://img.shields.io/badge/runtime-TypeScript-3178c6?style=flat-square">
